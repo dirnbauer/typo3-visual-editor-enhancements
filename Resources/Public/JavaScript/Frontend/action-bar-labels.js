@@ -1,5 +1,5 @@
 import {actionLabelMode} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
-import {buildActionBarLabelCss} from '@webconsulting/visual-editor-enhancements/Shared/action-bar-label-css.js';
+import {buildActionBarLabelCss, VENDOR_LABEL_MODE} from '@webconsulting/visual-editor-enhancements/Shared/action-bar-label-css.js';
 import {shortVendorLabel} from '@webconsulting/visual-editor-enhancements/Shared/action-labels.js';
 
 /**
@@ -12,7 +12,12 @@ import {shortVendorLabel} from '@webconsulting/visual-editor-enhancements/Shared
  *  - `data-ve-label` on vendor buttons whose short word is contained in the
  *    accessible name (Shared/action-labels.js),
  *  - `data-ve-label-current` on the one button whose caption shows (caption
- *    mode), `data-ve-labels-pinned` on the bar after a click.
+ *    mode), `data-ve-labels-pinned` on the bar after a click,
+ *  - `data-ve-balloon` on every button: Frontend/icon-balloon.js shows the
+ *    name in a balloon when the bar's mode is `balloon` and skips bars whose
+ *    mode shows text. In balloon mode every button's native `title` tooltip
+ *    is emptied, so two tooltips never show together (the accessible name
+ *    is the unchanged aria-label).
  * The vendor's own click handlers are never intercepted; pointer-events:none
  * on the labels keeps the whole bar the vendor's drag handle.
  */
@@ -44,7 +49,7 @@ function sheet(mode) {
 
 /**
  * A future vendor release that renders its own labels wins: then none of our
- * label rules apply - only the base rules of the `icons` sheet, which keep
+ * label rules apply - only the base rules (VENDOR_LABEL_MODE), which keep
  * hidden buttons hidden and refused ones visibly refused (Compatibility.rst).
  * @param {Element} bar
  */
@@ -176,10 +181,20 @@ function wireElement(element, bar) {
 function applyShortLabels(bar, mode) {
   const lang = globalThis.window?.TYPO3?.lang;
   for (const button of buttonsOf(bar)) {
+    if (!button.hasAttribute('data-ve-balloon')) {
+      button.setAttribute('data-ve-balloon', '');
+    }
+    if (mode === 'balloon' && button.getAttribute('title') !== '') {
+      // The vendor binds title to the same label as aria-label; Lit sets it
+      // again only when the label changes, and every pass empties it again.
+      // Empty, not removed: an empty title also stops a title of the site's
+      // markup around the element from showing as an inherited tooltip.
+      button.setAttribute('title', '');
+    }
     if (button.hasAttribute('data-ve-enhancement')) {
       continue;
     }
-    const short = mode === 'icons' ? null : shortVendorLabel(button.getAttribute('aria-label') ?? '', lang);
+    const short = mode === VENDOR_LABEL_MODE ? null : shortVendorLabel(button.getAttribute('aria-label') ?? '', lang);
     if (short === null) {
       button.removeAttribute('data-ve-label');
     } else if (button.getAttribute('data-ve-label') !== short) {
@@ -196,7 +211,7 @@ function applyShortLabels(bar, mode) {
  * and an `aria-label` (or a contained `data-ve-label`).
  * @param {ShadowRoot} root
  * @param {Element} bar
- * @return {'caption'|'inline'|'stacked'|'icons'} the mode applied
+ * @return {'balloon'|'caption'|'inline'|'stacked'} the mode applied
  */
 export function installOwnLabelBar(root, bar) {
   const mode = actionLabelMode();
@@ -225,7 +240,7 @@ export function installActionBarLabels(element) {
     return;
   }
   const vendorLabels = vendorRendersLabels(bar);
-  const mode = vendorLabels ? 'icons' : actionLabelMode();
+  const mode = vendorLabels ? VENDOR_LABEL_MODE : actionLabelMode();
   const labelSheet = sheet(mode);
   if (!root.adoptedStyleSheets.includes(labelSheet)) {
     // One of our sheets per root: drop another mode's (the vendor started

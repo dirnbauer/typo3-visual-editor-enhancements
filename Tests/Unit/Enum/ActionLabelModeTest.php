@@ -16,20 +16,21 @@ final class ActionLabelModeTest extends TestCase
      */
     public static function storedValueProvider(): iterable
     {
+        yield 'balloon' => ['balloon', ActionLabelMode::Balloon];
         yield 'caption' => ['caption', ActionLabelMode::Caption];
         yield 'inline' => ['inline', ActionLabelMode::Inline];
         yield 'stacked' => ['stacked', ActionLabelMode::Stacked];
-        yield 'icons' => ['icons', ActionLabelMode::Icons];
-        yield 'missing' => [null, ActionLabelMode::Caption];
-        yield 'unknown' => ['all', ActionLabelMode::Caption];
-        yield 'wrong case' => ['Inline', ActionLabelMode::Caption];
-        yield 'integer' => [2, ActionLabelMode::Caption];
-        yield 'array' => [['inline'], ActionLabelMode::Caption];
+        yield 'icons (1.6/1.7) means balloon' => ['icons', ActionLabelMode::Balloon];
+        yield 'missing' => [null, ActionLabelMode::Balloon];
+        yield 'unknown' => ['all', ActionLabelMode::Balloon];
+        yield 'wrong case' => ['Inline', ActionLabelMode::Balloon];
+        yield 'integer' => [2, ActionLabelMode::Balloon];
+        yield 'array' => [['inline'], ActionLabelMode::Balloon];
     }
 
     #[Test]
     #[DataProvider('storedValueProvider')]
-    public function fromUserSettingFallsBackToCaption(mixed $stored, ActionLabelMode $expected): void
+    public function fromUserSettingFallsBackToBalloon(mixed $stored, ActionLabelMode $expected): void
     {
         self::assertSame($expected, ActionLabelMode::fromUserSetting($stored));
     }
@@ -38,6 +39,6 @@ final class ActionLabelModeTest extends TestCase
     public function theValuesMatchTheClientModes(): void
     {
         // Shared/action-bar-label-css.js ACTION_LABEL_MODES, same order (User settings item order).
-        self::assertSame(['caption', 'inline', 'stacked', 'icons'], array_map(static fn(ActionLabelMode $mode): string => $mode->value, ActionLabelMode::cases()));
+        self::assertSame(['balloon', 'caption', 'inline', 'stacked'], array_map(static fn(ActionLabelMode $mode): string => $mode->value, ActionLabelMode::cases()));
     }
 }

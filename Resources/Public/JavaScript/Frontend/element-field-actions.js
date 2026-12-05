@@ -5,29 +5,24 @@ import {fetchFieldOptions} from '@webconsulting/visual-editor-enhancements/Share
 import {collectionCapability} from '@webconsulting/visual-editor-enhancements/Shared/collection-capability.js';
 import {inlineLabel} from '@webconsulting/visual-editor-enhancements/Shared/inline-record-actions.js';
 
-/** @type {WeakMap<HTMLElement, string>} button -> its long description (icons mode tooltip) */
-const descriptions = new WeakMap();
-
 /**
  * One of our action-bar buttons. The accessible name is a short word the
- * label stylesheet shows as visible text (Frontend/action-bar-labels.js), so
- * outside the `icons` label mode there is no `title` - it would only repeat
- * the label as a delayed native tooltip. Only panel openers (`popup`) carry
- * aria-haspopup/aria-expanded; a button that performs an action does not.
+ * label stylesheet shows as visible text, or the text balloon shows above the
+ * icon (Frontend/action-bar-labels.js, Frontend/icon-balloon.js), so there is
+ * no `title` - it would only repeat the label as a second, delayed tooltip.
+ * Only panel openers (`popup`) carry aria-haspopup/aria-expanded; a button
+ * that performs an action does not.
  * @param {string} kind data-ve-enhancement value
- * @param {{label: string, description?: string, icon: string, popup?: boolean}} options
+ * @param {{label: string, icon: string, popup?: boolean}} options
  * @return {HTMLButtonElement}
  */
-export function makeButton(kind, {label, description = label, icon, popup = false}) {
+export function makeButton(kind, {label, icon, popup = false}) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'button';
   button.dataset.veEnhancement = kind;
   button.setAttribute('aria-label', label);
-  descriptions.set(button, description);
-  if (actionLabelMode() === 'icons') {
-    button.title = description;
-  }
+  button.setAttribute('data-ve-balloon', '');
   if (popup) {
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
@@ -38,19 +33,25 @@ export function makeButton(kind, {label, description = label, icon, popup = fals
 
 /**
  * A refused action stays in the tab order (aria-disabled, never `disabled`
- * or `hidden`) with its reason as the tooltip and accessible description.
+ * or `hidden`) with its reason as accessible description and as the second
+ * line of its balloon. Outside the balloon mode the bar shows the name as
+ * text and the reason stays the native tooltip, as before 1.8.0.
  * @param {HTMLElement} button
  * @param {string} reason empty to allow the action again
  */
 export function setRefused(button, reason) {
   if (reason) {
     button.setAttribute('aria-disabled', 'true');
-    button.title = reason;
+    button.setAttribute('aria-description', reason);
+    button.setAttribute('data-ve-balloon-detail', reason);
+    button.title = actionLabelMode() === 'balloon' ? '' : reason;
     return;
   }
   button.removeAttribute('aria-disabled');
-  if (actionLabelMode() === 'icons') {
-    button.title = descriptions.get(button) ?? button.getAttribute('aria-label') ?? '';
+  button.removeAttribute('aria-description');
+  button.removeAttribute('data-ve-balloon-detail');
+  if (actionLabelMode() === 'balloon') {
+    button.title = '';
   } else {
     button.removeAttribute('title');
   }
@@ -72,7 +73,7 @@ export function injectFieldChooserAction(element) {
   const bar = element.shadowRoot?.querySelector('.action-bar');
   if (!bar || bar.querySelector('[data-ve-enhancement="field-chooser"]')) { return; }
   const button = makeButton('field-chooser', {label: translate('frontend.actionBar.settings', 'Settings'),
-    description: translate('frontend.fieldChooser.open', 'Edit field settings'), icon: slidersIconSvg(16), popup: true});
+    icon: slidersIconSvg(16), popup: true});
   button.addEventListener('click', async () => {
     const {openFieldChooser} = await import('@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser.js');
     openFieldChooser({...options(element, button), view: 'settings'});
@@ -124,7 +125,7 @@ export function injectInlineRecordsAction(element) {
   const bar = element.shadowRoot?.querySelector('.action-bar');
   if (!bar || bar.querySelector('[data-ve-enhancement="inline-records"]')) { return; }
   const entries = makeButton('inline-records', {label: translate('frontend.actionBar.entries', 'Entries'),
-    description: translate('frontend.inlineRecords.open', 'Edit collection entries'), icon: listIconSvg(16), popup: true});
+    icon: listIconSvg(16), popup: true});
   const add = makeButton('inline-add', {label: translate('frontend.actionBar.addEntry', 'Add entry'), icon: addEntryIconSvg(16)});
   const settings = bar.querySelector('[data-ve-enhancement="field-chooser"]');
   settings ? settings.after(entries) : insertAfterEdit(bar, entries);

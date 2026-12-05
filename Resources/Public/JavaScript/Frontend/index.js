@@ -4,6 +4,7 @@ import {collectionRowsMode, editorColorScheme, isElementLibraryEnabled, isFieldC
 import {translate} from '@webconsulting/visual-editor-enhancements/Shared/dom-utils.js';
 import {injectFieldChooserAction, injectInlineRecordsAction, makeButton} from '@webconsulting/visual-editor-enhancements/Frontend/element-field-actions.js';
 import {installActionBarLabels} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-labels.js';
+import {installIconBalloons} from '@webconsulting/visual-editor-enhancements/Frontend/icon-balloon.js';
 import {annotateCollectionRows} from '@webconsulting/visual-editor-enhancements/Frontend/collection-rows.js';
 import {applyTheme} from '@webconsulting/visual-editor-enhancements/Shared/theme-bridge.js';
 import {attachElementContextAffordance} from '@webconsulting/visual-editor-enhancements/Frontend/element-context-affordance.js';
@@ -95,11 +96,12 @@ function injectLibraryAction(contentElement, libraryModule) {
     return;
   }
   const button = makeButton('element-library', {label: translate('frontend.actionBar.library', 'Library'),
-    description: translate('frontend.library.fromLibrary', 'Add from library'), icon: '<ve-icon name="actions-menu-alternative"></ve-icon>'});
+    icon: '<ve-icon name="actions-menu-alternative"></ve-icon>'});
   button.addEventListener('click', () => libraryModule.getElementLibrary().openPanel());
   actionBar.appendChild(button);
 }
 
 initializeThemeBridge();
+installIconBalloons(document);
 initializeContentElementActions();
 initializeElementRefresh();

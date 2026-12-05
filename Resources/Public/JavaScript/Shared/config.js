@@ -65,12 +65,19 @@ export function isInlineRecordsEnabled() {
 
 /**
  * How the action-bar buttons show their names (User settings > Visual editor
- * > Action bar labels, be_users.uc tx_visualeditor_actionLabels).
- * @return {'caption'|'inline'|'stacked'|'icons'}
+ * > Action bar labels, be_users.uc tx_visualeditor_actionLabels): `balloon`
+ * (default since 1.8.0: the name in a balloon above or below the pointed or
+ * focused icon), `caption`, `inline` or `stacked`. `icons`, the 1.6/1.7 value
+ * for "icons with native tooltips", means `balloon` now: the balloon replaces
+ * the native tooltip.
+ * @return {'balloon'|'caption'|'inline'|'stacked'}
  */
 export function actionLabelMode() {
   const mode = enhancementConfig().actionLabelMode;
-  return ['caption', 'inline', 'stacked', 'icons'].includes(mode) ? mode : 'caption';
+  if (mode === 'icons') {
+    return 'balloon';
+  }
+  return ['balloon', 'caption', 'inline', 'stacked'].includes(mode) ? mode : 'balloon';
 }
 
 /**

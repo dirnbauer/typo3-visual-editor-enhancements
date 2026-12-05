@@ -73,7 +73,7 @@ final class FrontendConfigurationTest extends TestCase
             'workspaceTitle' => '',
             'elementRefreshEnabled' => true,
             'colorScheme' => 'auto',
-            'actionLabelMode' => 'caption',
+            'actionLabelMode' => 'balloon',
             'entriesLayout' => 'inspector',
             'collectionRows' => 'panel',
         ], $configuration);
@@ -143,18 +143,19 @@ final class FrontendConfigurationTest extends TestCase
      */
     public static function actionLabelModeProvider(): iterable
     {
+        yield 'balloon' => ['balloon', 'balloon'];
         yield 'caption' => ['caption', 'caption'];
         yield 'inline' => ['inline', 'inline'];
         yield 'stacked' => ['stacked', 'stacked'];
-        yield 'icons' => ['icons', 'icons'];
-        yield 'not set' => [null, 'caption'];
-        yield 'unknown value' => ['all', 'caption'];
-        yield 'not a string' => [1, 'caption'];
+        yield 'icons (1.6/1.7) means balloon' => ['icons', 'balloon'];
+        yield 'not set' => [null, 'balloon'];
+        yield 'unknown value' => ['all', 'balloon'];
+        yield 'not a string' => [1, 'balloon'];
     }
 
     #[Test]
     #[DataProvider('actionLabelModeProvider')]
-    public function theActionBarLabelModeIsTheUsersSettingWithCaptionAsDefault(mixed $setting, string $expected): void
+    public function theActionBarLabelModeIsTheUsersSettingWithBalloonAsDefault(mixed $setting, string $expected): void
     {
         $settings = $setting === null ? [] : ['tx_visualeditor_actionLabels' => $setting];
 

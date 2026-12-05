@@ -15,10 +15,20 @@
  * sets on the bar together with adopting the sheet.
  */
 
-/** @type {readonly ['caption', 'inline', 'stacked', 'icons']} */
-export const ACTION_LABEL_MODES = Object.freeze(['caption', 'inline', 'stacked', 'icons']);
+/**
+ * `balloon` shows no text in the bar: the name appears in the text balloon
+ * of Frontend/icon-balloon.js. The bar gets `data-ve-balloon` buttons then.
+ * @type {readonly ['balloon', 'caption', 'inline', 'stacked']}
+ */
+export const ACTION_LABEL_MODES = Object.freeze(['balloon', 'caption', 'inline', 'stacked']);
 
-export const DEFAULT_ACTION_LABEL_MODE = 'caption';
+export const DEFAULT_ACTION_LABEL_MODE = 'balloon';
+
+/**
+ * Not a user choice: a Visual Editor that renders its own labels gets only
+ * the base rules (Frontend/action-bar-labels.js).
+ */
+export const VENDOR_LABEL_MODE = 'vendor';
 
 /** Sizes in px; the documentation and the component spec quote these. */
 export const LABEL_METRICS = Object.freeze({
@@ -31,10 +41,14 @@ export const LABEL_METRICS = Object.freeze({
 });
 
 /**
+ * `icons` (1.6/1.7: icons with native tooltips) is read as `balloon`.
  * @param {string} mode
- * @return {'caption'|'inline'|'stacked'|'icons'}
+ * @return {'balloon'|'caption'|'inline'|'stacked'}
  */
 export function normalizeActionLabelMode(mode) {
+  if (mode === 'icons') {
+    return 'balloon';
+  }
   return ACTION_LABEL_MODES.includes(mode) ? mode : DEFAULT_ACTION_LABEL_MODE;
 }
 
@@ -100,6 +114,19 @@ ${selector}:not(:has([data-ve-label-current])) .button:focus-visible::after{opac
 }
 
 /**
+ * Balloon: nothing in the bar on a pointer device. Touch screens have no
+ * hover: a tap acts at once, so the names show inline there (as in caption
+ * mode) and the balloon module leaves the bar alone.
+ */
+function hoverNoneBalloonRules(selector) {
+  return `@media (hover: none){
+${labelContent(selector).trim()}
+${inlineRules(selector).trim()}
+}
+`;
+}
+
+/**
  * Touch screens have no hover: a tap shows the bar and acts at once, so the
  * caption row would never be useful - and every absolutely positioned caption
  * at opacity 1 would overlap. Switch to the inline rules there.
@@ -120,15 +147,18 @@ function reducedMotionRules(selector) {
 }
 
 /**
- * @param {string} mode one of ACTION_LABEL_MODES; anything else means the default
+ * @param {string} mode one of ACTION_LABEL_MODES or VENDOR_LABEL_MODE; anything else means the default
  * @return {string} CSS text for CSSStyleSheet.replaceSync()
  */
 export function buildActionBarLabelCss(mode) {
-  const resolved = normalizeActionLabelMode(mode);
-  if (resolved === 'icons') {
+  if (mode === VENDOR_LABEL_MODE) {
     return baseRules();
   }
+  const resolved = normalizeActionLabelMode(mode);
   const selector = `${BAR}[data-ve-labels="${resolved}"]`;
+  if (resolved === 'balloon') {
+    return hoverNoneBalloonRules(selector) + baseRules();
+  }
   let css = labelContent(selector);
   if (resolved === 'caption') {
     css += captionRules(selector) + hoverNoneCaptionRules(selector);

@@ -191,7 +191,7 @@ test('keyboard focus reveals the label like hover', async ({page}) => {
   expect(visible.map((button) => button.content)).toEqual(['"Delete"']);
 });
 
-test('inline, stacked and icons modes', async ({page}) => {
+test('inline, stacked and icons (balloon) modes', async ({page}) => {
   const results = {};
   for (const mode of ['inline', 'stacked', 'icons']) {
     await actionBarHarness(page, {mode});
@@ -215,9 +215,9 @@ test('inline, stacked and icons modes', async ({page}) => {
   }
   const icons = results.icons.buttons;
   expect(icons.every((button) => button.content === 'none' || button.content === 'normal')).toBe(true);
-  // icons mode: our buttons keep their descriptive tooltip.
-  expect(icons.filter((button) => button.kind === 'inline-records' || button.kind === 'field-chooser').map((button) => button.title))
-    .toEqual(['Edit field settings', 'Edit collection entries']);
+  // icons (1.6/1.7) is read as balloon since 1.8.0: the text balloon names
+  // every button (Tests/E2E/icon-balloons-component.spec.js), native titles are empty.
+  expect(icons.map((button) => button.title)).toEqual(icons.map(() => ''));
 });
 
 test('hover:none shows inline labels instead of the caption row', async ({browser}) => {

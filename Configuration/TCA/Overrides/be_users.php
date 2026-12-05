@@ -34,7 +34,7 @@ defined('TYPO3') or die();
         'tx_visualeditor_actionLabels' => [
             'type' => 'select',
             'renderType' => 'selectSingle',
-            'default' => ActionLabelMode::Caption->value,
+            'default' => ActionLabelMode::Balloon->value,
             'items' => array_map(
                 static fn(ActionLabelMode $mode): array => ['label' => $labels . 'actionLabels.' . $mode->value, 'value' => $mode->value],
                 ActionLabelMode::cases(),

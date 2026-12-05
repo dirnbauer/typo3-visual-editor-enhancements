@@ -12,17 +12,34 @@ import {
   buildActionBarLabelCss,
   LABEL_METRICS,
   normalizeActionLabelMode,
+  VENDOR_LABEL_MODE,
 } from '../../Resources/Public/JavaScript/Shared/action-bar-label-css.js';
 
 const BASE = '.action-bar[data-ve-labels] .button[hidden]{display:none}';
 
 describe('buildActionBarLabelCss', () => {
-  it('icons mode produces only the base rules', () => {
-    const css = buildActionBarLabelCss('icons');
+  it('the vendor mode produces only the base rules', () => {
+    const css = buildActionBarLabelCss(VENDOR_LABEL_MODE);
     assert.ok(css.includes(BASE));
     assert.ok(css.includes('.button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}'));
     assert.ok(!css.includes('::after'));
     assert.equal(css.trim().split('\n').length, 2);
+  });
+
+  it('balloon mode shows no text in the bar on pointer devices, inline names on touch', () => {
+    const css = buildActionBarLabelCss('balloon');
+    const touchStart = css.indexOf('@media (hover: none){');
+    assert.ok(touchStart >= 0);
+    assert.ok(!css.slice(0, touchStart).includes('::after'), 'no generated label outside the touch media query');
+    const touch = css.slice(touchStart, css.indexOf(BASE));
+    assert.ok(touch.includes('.button::after{content:attr(aria-label)}'));
+    assert.match(touch, /\.button\{display:inline-grid;grid-auto-flow:column/);
+    assert.ok(css.endsWith(`${BASE}\n.action-bar[data-ve-labels] .button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}\n`));
+  });
+
+  it('reads the 1.6/1.7 value icons as balloon', () => {
+    assert.equal(normalizeActionLabelMode('icons'), 'balloon');
+    assert.equal(buildActionBarLabelCss('icons'), buildActionBarLabelCss('balloon'));
   });
 
   it('caption reserves a row and reveals only the current, focused or pinned label', () => {
@@ -73,12 +90,14 @@ describe('buildActionBarLabelCss', () => {
     for (const mode of ACTION_LABEL_MODES) {
       const css = buildActionBarLabelCss(mode);
       assert.ok(css.lastIndexOf(BASE) > css.lastIndexOf('display:inline-grid'), mode);
+      assert.ok(css.includes('display:inline-grid'), mode);
     }
   });
 
-  it('falls back to caption for unknown modes', () => {
-    assert.equal(normalizeActionLabelMode('carousel'), 'caption');
-    assert.equal(normalizeActionLabelMode(undefined), 'caption');
-    assert.equal(buildActionBarLabelCss('carousel'), buildActionBarLabelCss('caption'));
+  it('falls back to balloon for unknown modes', () => {
+    assert.deepEqual([...ACTION_LABEL_MODES], ['balloon', 'caption', 'inline', 'stacked']);
+    assert.equal(normalizeActionLabelMode('carousel'), 'balloon');
+    assert.equal(normalizeActionLabelMode(undefined), 'balloon');
+    assert.equal(buildActionBarLabelCss('carousel'), buildActionBarLabelCss('balloon'));
   });
 });

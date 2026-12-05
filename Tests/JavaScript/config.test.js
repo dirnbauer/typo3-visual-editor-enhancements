@@ -40,7 +40,7 @@ describe('without a configuration object', () => {
     assert.deepEqual(fieldChooserTables(), []);
     assert.equal(contentAddedFeedback(), null);
     assert.equal(editorColorScheme(), 'auto');
-    assert.equal(actionLabelMode(), 'caption');
+    assert.equal(actionLabelMode(), 'balloon');
     assert.equal(collectionTypes(), null);
     assert.equal(collectionFieldsFor('tt_content', 'text'), null);
   });
@@ -102,14 +102,16 @@ describe('with the configuration the middleware inlines', () => {
     assert.equal(editorColorScheme(), 'auto');
   });
 
-  it('passes the action label mode through, anything else is caption', () => {
-    for (const mode of ['caption', 'inline', 'stacked', 'icons']) {
+  it('passes the action label mode through, icons means balloon, anything else is balloon', () => {
+    for (const mode of ['balloon', 'caption', 'inline', 'stacked']) {
       globalThis.window.visualEditorEnhancements.actionLabelMode = mode;
       assert.equal(actionLabelMode(), mode);
     }
+    globalThis.window.visualEditorEnhancements.actionLabelMode = 'icons';
+    assert.equal(actionLabelMode(), 'balloon');
     for (const mode of ['all', '', null, 3]) {
       globalThis.window.visualEditorEnhancements.actionLabelMode = mode;
-      assert.equal(actionLabelMode(), 'caption');
+      assert.equal(actionLabelMode(), 'balloon');
     }
   });
 

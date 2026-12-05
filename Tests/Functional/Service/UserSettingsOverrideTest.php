@@ -26,7 +26,7 @@ final class UserSettingsOverrideTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Middleware/Fixtures/be_users.csv');
         $this->importCSVDataSet(__DIR__ . '/../Middleware/Fixtures/pages.csv');
         $this->getConnectionPool()->getConnectionForTable('be_groups')->insert('be_groups', ['uid' => 20, 'pid' => 0, 'title' => 'Editors',
-            'TSconfig' => "setup.override.tx_visualeditor_actionLabels = icons\nsetup.override.tx_visualeditor_inlineRecords = 1\nsetup.default.tx_visualeditor_entriesLayout = tray"]);
+            'TSconfig' => "setup.override.tx_visualeditor_actionLabels = inline\nsetup.override.tx_visualeditor_inlineRecords = 1\nsetup.default.tx_visualeditor_entriesLayout = tray"]);
         // An editor who logged in before: uc already holds every TCA default.
         $this->getConnectionPool()->getConnectionForTable('be_users')->update('be_users', ['usergroup' => '20', 'uc' => serialize([
             'tx_visualeditor_actionLabels' => 'caption', 'tx_visualeditor_inlineRecords' => 0, 'tx_visualeditor_entriesLayout' => 'inspector',
@@ -37,13 +37,13 @@ final class UserSettingsOverrideTest extends FunctionalTestCase
     public function setupOverrideReachesAnExistingUserAndSetupDefaultDoesNot(): void
     {
         $user = $this->setUpBackendUser(2);
-        self::assertSame(['icons', '1', 'inspector'], [$user->uc['tx_visualeditor_actionLabels'], $user->uc['tx_visualeditor_inlineRecords'], $user->uc['tx_visualeditor_entriesLayout']]);
+        self::assertSame(['inline', '1', 'inspector'], [$user->uc['tx_visualeditor_actionLabels'], $user->uc['tx_visualeditor_inlineRecords'], $user->uc['tx_visualeditor_entriesLayout']]);
 
         $configuration = $this->get(FrontendConfiguration::class)->build(666);
-        self::assertSame('icons', $configuration['actionLabelMode']);
+        self::assertSame('inline', $configuration['actionLabelMode']);
         self::assertTrue($configuration['inlineRecordsEnabled']);
         self::assertSame('inspector', $configuration['entriesLayout'], 'setup.default does not reach a user whose uc is filled');
         $stored = unserialize((string)$this->getConnectionPool()->getConnectionForTable('be_users')->select(['uc'], 'be_users', ['uid' => 2])->fetchOne(), ['allowed_classes' => false]);
-        self::assertSame('icons', $stored['tx_visualeditor_actionLabels'], 'Core writes the override back to be_users.uc');
+        self::assertSame('inline', $stored['tx_visualeditor_actionLabels'], 'Core writes the override back to be_users.uc');
     }
 }

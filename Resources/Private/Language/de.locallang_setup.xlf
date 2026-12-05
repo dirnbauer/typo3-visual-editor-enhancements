@@ -109,6 +109,12 @@
         <target>Wie die Buttons über einem Inhaltselement ihre Namen zeigen. Der Text ist sehr klein und verschiebt die Buttons nie.</target>
       </segment>
     </unit>
+    <unit id="actionLabels.balloon">
+      <segment state="final">
+        <source>Name in a balloon at the pointed or focused icon</source>
+        <target>Name in einer Sprechblase am berührten oder fokussierten Symbol</target>
+      </segment>
+    </unit>
     <unit id="actionLabels.caption">
       <segment state="final">
         <source>Name of the pointed, focused or clicked button below the bar</source>
@@ -125,12 +131,6 @@
       <segment state="final">
         <source>Name under every icon while the bar is shown</source>
         <target>Name unter jedem Symbol, solange die Leiste sichtbar ist</target>
-      </segment>
-    </unit>
-    <unit id="actionLabels.icons">
-      <segment state="final">
-        <source>Icons only (tooltips)</source>
-        <target>Nur Symbole (Tooltips)</target>
       </segment>
     </unit>
     <unit id="entriesLayout">
