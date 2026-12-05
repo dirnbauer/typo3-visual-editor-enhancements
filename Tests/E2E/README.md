@@ -30,6 +30,18 @@ workspace, restricted editor, MariaDB, axe) lives in the lab:
 | `VEE_SEARCH_TERM`      | `hero`                                        | A term the catalog provider is expected to match. |
 | `VEE_SEARCH_TYPO`      | `heor`                                        | A misspelling of it that should yield a suggestion or a did-you-mean. |
 
+The balloon and rich-text specs (since 1.8.0) take their own variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VEE_BALLOON_PAGES` | `505,1253,666` | Pages for `icon-balloons.spec.js` (lab: start page, rich-text combinations, a content-type catalogue page). |
+| `VEE_BALLOON_WIDTHS` | `1440,1024` | Widths of the module content frame. |
+| `VEE_BALLOON_SCHEME` | *(empty)* | `light` or `dark`: suffix of the screenshots and the frame's colour scheme. |
+| `VEE_BALLOON_SHOTS` | `var/screenshots/balloons` | Screenshot folder (also of the component spec). |
+| `VEE_BALLOON_RESULTS` | *(empty)* | JSON file of every measured button (merged after each test). |
+| `VEE_RTE_PARITY_PAGES` | `1253,664,99` | Pages for `rich-text-overrides.spec.js` (lab: two Desiderio pages, one Camino page). |
+| `VEE_RTE_PARITY_RESULTS` | *(empty)* | JSON file of the editor/page differences with and without the rules. |
+
 ## Run
 
 From the package root:
@@ -70,6 +82,20 @@ instead of timing out.
   (pinned to the top of the viewport); its "Show more items" menu opens
   inside the viewport too
 - plain-text editables being rendered as editable outputs
+- the text balloons of every icon-only button (`icon-balloons.spec.js`): for the
+  elements at the top, bottom, left and right, the smallest, a scrolled and a
+  pinned one, every action-bar button is hovered and focused and its balloon
+  measured (inside the frame's viewport, top-most at its centre, not over its
+  button, right text, gone after Escape and pointer leave); plus the library
+  button, the preview's zoom button, the field settings' close button and the
+  context chip. A button that something outside its element covers (a sticky
+  site header over a pinned bar) is recorded, not failed. The login-free
+  `icon-balloons-component.spec.js` covers nested, clipped and sticky-header
+  cases, touch, contrast and reduced motion
+- rich text in the editor against the published page with the four rules of
+  `editable-overrides.css` on and switched off (`rich-text-overrides.spec.js`;
+  login-free with rte_ckeditor's real `editor.css`:
+  `rich-text-overrides-component.spec.js`)
 
 ## Notes
 
