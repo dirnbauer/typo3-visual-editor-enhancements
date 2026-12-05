@@ -356,8 +356,16 @@ test('#7/#10 anchored layout: Add entry ties the panel to the Entries button, so
   await page.evaluate(() => window.scrollBy(0, 120));
   await page.waitForTimeout(150);
   const after = {panel: (await panel.boundingBox()).y, trigger: await entriesState(page)};
+  // The trigger scrolled with its element, or - Visual Editor 1.12 - the bar is
+  // pinned at the viewport's top once the element's top edge left it.
+  const pinned = await page.evaluate(() => document.querySelector('ve-content-element').shadowRoot.querySelector('.action-bar').classList.contains('inside'));
+  if (pinned) {
+    expect(after.trigger.top).toBeGreaterThanOrEqual(0);
+    expect(after.trigger.top).toBeLessThan(before.trigger.top);
+  } else {
+    expect(Math.round(after.trigger.top)).toBe(Math.round(before.trigger.top - 120));
+  }
   // Below the trigger, clamped at the viewport edge (12 px) like the Entries-button control case.
-  expect(Math.round(after.trigger.top)).toBe(Math.round(before.trigger.top - 120));
   expect(Math.round(after.panel)).toBe(Math.round(Math.max(12, after.trigger.bottom) + 8));
   expect(after.panel).toBeLessThan(before.panel);
   // Escape from the panel closes it and hands the focus back to the Entries button.

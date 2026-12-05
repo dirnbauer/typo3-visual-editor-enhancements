@@ -109,9 +109,13 @@ test('pending, invalid and active multi-frame saves block structure without stag
   await page.evaluate(() => { window.store.setData('items', 2, 'title', 'Pending'); });
   await expect(add).toBeEnabled();
   await expect(removeSecond).toHaveAttribute('aria-disabled', 'true');
+  // Visual Editor 1.12: an invalid field blocks saving - and so every
+  // structural action - only while it has a staged change (invalidCount).
   await page.evaluate(() => { window.store.reset(); window.store.setInvalid('items', 2, 'title', true); });
+  await expect(add).toBeEnabled();
+  await page.evaluate(() => { window.store.setData('items', 2, 'title', ''); });
   await expect(add).toBeDisabled();
-  await page.evaluate(() => { window.store.setInvalid('items', 2, 'title', false); const save = document.querySelector('ve-backend-save-button'); save.saving = true; save.setAttribute('aria-busy', 'true'); });
+  await page.evaluate(() => { window.store.reset(); const save = document.querySelector('ve-backend-save-button'); save.saving = true; save.setAttribute('aria-busy', 'true'); });
   await expect(add).toBeDisabled();
   expect(posts).toHaveLength(0);
   expect(await page.evaluate(() => window.store.data.items?.[2]?.hidden)).toBeUndefined();
@@ -667,9 +671,14 @@ test('inspector, tray and anchored render the same actions at 1280 and 390 px, l
         if (layout === 'anchored') {
           const trigger = await page.locator('ve-content-element[uid="1"] .action-bar [data-ve-enhancement="inline-records"]').boundingBox();
           expect(box.y).toBeGreaterThan(trigger.y);
-          // Scrolls with the element.
+          // Follows its trigger while the page scrolls (the trigger scrolls with
+          // the element, or the Visual Editor 1.12 pins its bar at the top).
           await page.evaluate(() => { document.body.style.minHeight = '200vh'; window.scrollBy(0, 60); });
-          await expect.poll(async () => Math.round((await panel.boundingBox()).y)).toBeLessThan(Math.round(box.y));
+          const entries = page.locator('ve-content-element[uid="1"] .action-bar [data-ve-enhancement="inline-records"]');
+          await expect.poll(async () => {
+            const now = await entries.boundingBox();
+            return Math.round((await panel.boundingBox()).y) - Math.round(Math.max(12, now.y + now.height));
+          }).toBe(8);
           await page.evaluate(() => window.scrollTo(0, 0));
         }
         await row(page, 3).hover();
