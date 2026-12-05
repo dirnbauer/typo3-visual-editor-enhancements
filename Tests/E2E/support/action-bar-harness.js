@@ -62,6 +62,8 @@ async function importMap() {
   const imports = {'lit': '/contrib/lit/index.js', 'lit/': '/contrib/lit/', 'lit-element/': '/contrib/lit-element/', 'lit-html': '/contrib/lit-html/lit-html.js',
     'lit-html/': '/contrib/lit-html/', '@lit/reactive-element': '/contrib/@lit/reactive-element/reactive-element.js', '@lit/reactive-element/': '/contrib/@lit/reactive-element/',
     '@typo3/core/': '/corejs/', '@typo3/backend/element/': '/backendjs/element/', '@typo3/backend/enum/': '/backendjs/enum/',
+    // Core 14.3.12: the contextual edit trigger imports its modal loader from here.
+    '@typo3/backend/utility/': '/backendjs/utility/', '@typo3/backend/severity.js': '/backendjs/severity.js',
     '@typo3/backend/modal.js': '/stub/modal.js', '@typo3/backend/notification.js': '/stub/notification.js',
     '@typo3/backend/storage/persistent.js': '/stub/persistent.js', '~labels/backend.alt_doc': '/stub/labels.js',
     '@ckeditor/ckeditor5-ui': '/stub/ckeditor-ui.js',
