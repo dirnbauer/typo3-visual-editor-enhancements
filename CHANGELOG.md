@@ -9,8 +9,8 @@ All notable changes to this project are documented here. The format follows
 ## [1.8.0] — not released yet (prepared 2026-12-05)
 
 Text balloons on every icon-only button, action bars that a site's sticky
-header can no longer cover, and rich text that keeps the page's type while
-CKEditor edits it. Tested with TYPO3 14.3.12 and
+header can no longer cover, a field settings panel that opens at once, and
+rich text that keeps the page's type while CKEditor edits it. Tested with TYPO3 14.3.12 and
 friendsoftypo3/visual-editor 1.12.0.
 
 ### Behaviour changes
@@ -46,6 +46,26 @@ friendsoftypo3/visual-editor 1.12.0.
   on-page row toolbar in `balloon` mode.
 - User setting value `balloon` (`ActionLabelMode::Balloon`), labels in
   English and German.
+
+### Changed
+
+- The field settings panel opens at once and stays usable under a slow
+  server (owner: "the dropdown takes very long"; measured on a quiet lab
+  before: 307 ms from the first click to content, 57 ms on the next element,
+  far more with cold caches and a loaded machine).
+  `Frontend/field-chooser-warmup.js` imports the panel's modules once the
+  edit frame is idle after load (`requestIdleCallback`, 3 s fallback, never
+  before `load`) and requests an element's field options while the pointer
+  rests on it or focus is inside it for 250 ms (at most two requests in
+  flight, a newer intent replaces a queued one; the context chip shares the
+  dwell and the limit, so sweeping over the page requests nothing). The
+  page-level collection index cannot replace the request: it names fields,
+  the panel needs their values and items. The panel paints at once with a
+  skeleton of rows; one live region says "Loading" once; after 2 s a note
+  says the server is slow; after 10 s or on an error *Try again* starts a new
+  request (`fetchFieldOptions(..., {fresh: true})`). The Settings button is
+  `aria-busy` while its module is still on its way. Labels
+  `frontend.fieldChooser.loadingSlow` and `.retry` (English, German).
 
 ### Fixed
 
@@ -104,6 +124,13 @@ friendsoftypo3/visual-editor 1.12.0.
   the library button, preview zoom, field settings close, the context chip and
   the link button) and `rich-text-overrides.spec.js` (editor against the
   published page, rules on and off).
+- Panel loading: component spec `field-chooser-loading-component.spec.js`
+  (modules after `load`; options delayed 0, 1, 5 s: panel painted in about
+  28 ms, fields after the delay, the slow note at 2 s, a click 500 ms after
+  hovering shows the fields in about 30 ms; modules delayed 5 s: the button
+  is busy; Try again after 10 s and after an error; twenty elements crossed:
+  0 requests, resting on one: 1), lab spec `field-chooser-loading.spec.js`
+  (the same on page 666 through route interception).
 - Specs adapted to Visual Editor 1.12: the anchored panel is checked against
   its pinned trigger; `invalidCount` counts only invalid fields with a staged
   change, so an invalid unchanged field no longer blocks entry actions.

@@ -41,6 +41,7 @@ The balloon and rich-text specs (since 1.8.0) take their own variables:
 | `VEE_BALLOON_RESULTS` | *(empty)* | JSON file of every measured button (merged after each test). |
 | `VEE_REACH_PAGES` | `505,1253,666,99` | Pages for the reachability test (every shown bar button top-most and clickable at several scroll positions; on 99, Camino, nothing may move). |
 | `VEE_CHIP_PAGE`, `VEE_LINK_PAGE` | `99`, `505` | Where the context chip and the link button are checked. |
+| `VEE_PANEL_PAGE`, `VEE_PANEL_RESULTS` | `666`, *(empty)* | Page and JSON file of `field-chooser-loading.spec.js` (panel timings under delayed options and module requests). |
 | `VEE_RTE_PARITY_PAGES` | `1253,664,99` | Pages for `rich-text-overrides.spec.js` (lab: two Desiderio pages, one Camino page). |
 | `VEE_RTE_PARITY_RESULTS` | *(empty)* | JSON file of the editor/page differences with and without the rules. |
 

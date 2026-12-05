@@ -167,6 +167,22 @@ the top wins: the bar stays reachable below the header. On a page without
 such boxes nothing moves. The bar is moved with the CSS ``translate``
 property; the Visual Editor is not patched.
 
+..  _usage-field-settings-loading:
+
+Field settings open at once
+===========================
+
+The field settings panel (:guilabel:`Settings` in the action bar) does not
+wait for the server when it is clicked. Its scripts are loaded once the page
+is idle after it has loaded, and the settings of an element are requested
+while the pointer rests on it or the keyboard focus is in it (after 250 ms,
+never more than two requests at a time; moving the pointer across the page
+requests nothing). A click then shows the settings at once. Should the server
+still be busy, the panel opens anyway with its title and the outline of the
+rows to come; after two seconds it says that the server is slow, and after
+ten seconds, or when the request fails, :guilabel:`Try again` starts a new
+request. Screen readers hear "Loading" once.
+
 ..  _usage-rich-text-editing:
 
 Rich text while editing
