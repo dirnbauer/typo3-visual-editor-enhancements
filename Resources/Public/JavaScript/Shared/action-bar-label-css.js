@@ -96,7 +96,7 @@ ${selector} .button::after{${TYPE(stackedFont, '.02em')};line-height:${stackedRo
 }
 
 /**
- * Caption: a permanently reserved row below the icons; only the current
+ * Caption: a permanently reserved row below the icons (bottom padding); only the current
  * button's name shows there. Current = the button the pointer last entered
  * while it is inside the bar, the pinned (clicked) one, or the focus-visible
  * one. The row is reserved at rest, so revealing a caption never changes the
@@ -105,8 +105,11 @@ ${selector} .button::after{${TYPE(stackedFont, '.02em')};line-height:${stackedRo
  */
 function captionRules(selector) {
   const {captionRow, captionFont} = LABEL_METRICS;
-  return `${selector}{flex-wrap:wrap;row-gap:0}
-${selector}::after{content:'';flex-basis:100%;height:${captionRow}px}
+  // The row is reserved as bottom padding: the bar's ::after is the Visual
+  // Editor's own pointer bridge since 1.12 (absolutely positioned below the
+  // bar), so it cannot be the row. The vendor writes padding-bottom inline
+  // (calc(var(--auto-no-overlap-padding, 0px) + 4px)); hence !important.
+  return `${selector}{padding-bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px + ${captionRow}px) !important}
 ${selector} .button::after{position:absolute;left:4px;right:4px;bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px);height:${captionRow}px;${TYPE(captionFont, '.01em')};line-height:${captionRow}px;text-align:start;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s ease}
 ${selector} .button[data-ve-label-current]::after,
 ${selector}:not(:has([data-ve-label-current])) .button:focus-visible::after{opacity:1}
@@ -133,8 +136,7 @@ ${inlineRules(selector).trim()}
  */
 function hoverNoneCaptionRules(selector) {
   return `@media (hover: none){
-${selector}{flex-wrap:nowrap;row-gap:normal}
-${selector}::after{content:none;display:none}
+${selector}{padding-bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px) !important}
 ${inlineRules(selector).trim()}
 ${selector} .button::after{left:auto;right:auto;bottom:auto;text-overflow:clip;transition:none}
 }

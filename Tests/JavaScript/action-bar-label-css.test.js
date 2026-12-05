@@ -45,8 +45,9 @@ describe('buildActionBarLabelCss', () => {
   it('caption reserves a row and reveals only the current, focused or pinned label', () => {
     const css = buildActionBarLabelCss('caption');
     const bar = '.action-bar[data-ve-labels][data-ve-labels="caption"]';
-    assert.ok(css.includes(`${bar}{flex-wrap:wrap;row-gap:0}`));
-    assert.ok(css.includes(`${bar}::after{content:'';flex-basis:100%;height:${LABEL_METRICS.captionRow}px}`));
+    // The row is bottom padding: the bar's ::after is the Visual Editor's pointer bridge (1.12).
+    assert.ok(css.includes(`${bar}{padding-bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px + ${LABEL_METRICS.captionRow}px) !important}`));
+    assert.doesNotMatch(css, /\.action-bar[^ ,{]*::after/, 'the bar\'s own ::after stays the vendor\'s');
     assert.match(css, /\.button::after\{position:absolute;left:4px;right:4px;bottom:calc\(var\(--auto-no-overlap-padding, 0px\) \+ 4px\);height:14px;font-family:inherit;font-size:11px;font-weight:500;/);
     assert.match(css, /opacity:0;transition:opacity \.12s ease/);
     // A click pins by setting data-ve-label-current on the clicked button (Frontend/action-bar-labels.js).
@@ -78,7 +79,7 @@ describe('buildActionBarLabelCss', () => {
   it('hover:none switches caption to inline and reduced-motion removes transitions', () => {
     const css = buildActionBarLabelCss('caption');
     const touch = css.slice(css.indexOf('@media (hover: none){'));
-    assert.match(touch, /::after\{content:none;display:none\}/);
+    assert.match(touch, /\{padding-bottom:calc\(var\(--auto-no-overlap-padding, 0px\) \+ 4px\) !important\}/);
     assert.match(touch, /\.button\{display:inline-grid;grid-auto-flow:column/);
     assert.match(touch, /\.button::after\{position:static;opacity:1;/);
     for (const mode of ['caption', 'inline', 'stacked']) {
