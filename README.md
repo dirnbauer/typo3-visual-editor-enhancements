@@ -159,6 +159,10 @@ configuration, usage, [developer reference](Documentation/Developer.rst),
 [compatibility audit](Documentation/Compatibility.rst) against Visual Editor
 1.10.3 and, for the 1.6 action bar, 1.10.4. Changes per release: [CHANGELOG.md](CHANGELOG.md).
 
-## License
+## Licence
 
-GPL-2.0-or-later, see [LICENSE](LICENSE).
+[GNU General Public License, version 2 or later](LICENSE) (SPDX: `GPL-2.0-or-later`).
+
+Copyright (C) 2026 webconsulting GmbH
+
+Third-party material in this package keeps its own licence; each item, its source and its licence text are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
