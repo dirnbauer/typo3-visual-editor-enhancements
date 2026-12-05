@@ -34,7 +34,7 @@ regions and focus handling follow WCAG 2.2 AA.
 |---|---|
 | TYPO3 | 14.3.7+ |
 | PHP | 8.4+ |
-| `friendsoftypo3/visual-editor` | 1.10.2+ (audited against 1.10.4) |
+| `friendsoftypo3/visual-editor` | 1.10.2+ (audited against 1.10.4, tested with 1.12.0) |
 | `friendsoftypo3/content-blocks` | optional — auto-enables Content Blocks tables |
 
 Distributed through Composer and Git only; there is no TER release.
@@ -105,11 +105,14 @@ site-specific and deliberately not shipped here — the contract is in the
 
 In *Web > Edit*: the round button top right opens the library, drag a card onto
 a drop zone. Every element's action bar gets a "Settings" button (and, with
-collection editing on, "Entries" and "Add entry"); every bar button shows a very
-small label on hover, focus or click (User settings > Visual editor > Action bar
-labels). Hovering an editable text shows a small button that opens the same popover
-scoped to that field. Link fields show a chain icon that opens the TYPO3 link
-browser. Everything is staged and written by the editor's normal save.
+collection editing on, "Entries" and "Add entry"). Every icon-only button names
+itself in a small text balloon above it (below it at the top edge) on hover,
+keyboard focus or a long press; the action bar can show its names as text
+instead (User settings > Visual editor > Action bar labels). Hovering an
+editable text shows a small button that opens the same popover scoped to that
+field. Link fields show a chain icon that opens the TYPO3 link browser.
+Everything is staged and written by the editor's normal save. Rich text keeps
+the page's type, edge margins and list markers while CKEditor edits it.
 
 ### Collection entries (repeatable rows)
 

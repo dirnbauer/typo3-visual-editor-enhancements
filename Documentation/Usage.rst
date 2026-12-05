@@ -64,13 +64,19 @@ How it appears is a personal choice,
 :confval:`tx_visualeditor_actionLabels` in :guilabel:`User settings >
 Visual editor > Action bar labels`:
 
-``caption`` (default)
+``balloon`` (default since 1.8.0)
+    The bar keeps its icons. The name of the button under the pointer, or of
+    the button that has keyboard focus, appears at once in a small balloon
+    above it - below it when there is no room above (an element at the top
+    of the page). See :ref:`usage-text-balloons`.
+
+``caption``
     The bar keeps its icons. Below them a narrow row is always reserved;
     the name of the button under the pointer, the button that has keyboard
     focus, or the button you clicked appears there in 11 px text. The bar
     never changes size while you move across it, and the name stays while
     the pointer is anywhere inside the bar - also on the name itself.
-    Leaving the element clears it.
+    Leaving the element clears it. (The default of 1.6 and 1.7.)
 
 ``inline``
     Every button shows its name beside its icon whenever the bar is shown.
@@ -80,25 +86,84 @@ Visual editor > Action bar labels`:
     Every button shows its name, 10 px, under its icon whenever the bar is
     shown.
 
-``icons``
-    The Visual Editor's look: icons only, with the browser's tooltips.
+``icons``, the 1.6/1.7 value for "icons with the browser's tooltips", is
+read as ``balloon``: the balloon replaces the native tooltip.
 
-The visible text is always the button's accessible name or a word contained
-in it: the Visual Editor's buttons show "Edit", "Show", "Delete" and "Add"
-(German "Bearbeiten", "Anzeigen", "Löschen", "Hinzufügen") only because
-those words are part of their names ("Edit content element", ...); in a
-language where they are not, the full name shows. Screen readers announce
-the same names as before.
+The visible text in the bar is always the button's accessible name or a word
+contained in it: the Visual Editor's buttons show "Edit", "Show", "Delete"
+and "Add" (German "Bearbeiten", "Anzeigen", "Löschen", "Hinzufügen") only
+because those words are part of their names ("Edit content element", ...);
+in a language where they are not, the full name shows. The balloon shows
+the full accessible name. Screen readers announce the same names as before.
 
-On a touch screen there is no hover, so ``caption`` behaves like ``inline``
-there. With "reduce motion" the names appear without a fade.
+On a touch screen there is no hover, so ``balloon`` and ``caption`` behave
+like ``inline`` there. With "reduce motion" the names appear without a fade.
 
-Not offered, on purpose: a mode that shows every name only while the pointer
-is over the bar. The bar has no reserved width, so growing it under the
-pointer would move the button the pointer is on and start a loop. The
-Visual Editor's own buttons still show the browser's native tooltip after a
-second next to the caption; that tooltip comes from the Visual Editor's
-template and is left alone.
+Not offered, on purpose: a mode that shows every name in the bar only while
+the pointer is over it. The bar has no reserved width, so growing it under
+the pointer would move the button the pointer is on and start a loop.
+
+..  _usage-text-balloons:
+
+Text balloons on icon-only buttons
+==================================
+
+Every button of this extension that shows only an icon names itself in a
+small balloon, the moment the pointer is over it or the keyboard focus is on
+it; on a touch screen after a long press. The text is the button's
+accessible name in the backend user's language:
+
+*   the action bar (in the ``balloon`` mode): :guilabel:`Edit content
+    element`, :guilabel:`Show/Hide content element`, :guilabel:`Delete
+    content element`, :guilabel:`Add content element`, :guilabel:`Library`,
+    :guilabel:`Settings`, :guilabel:`Entries`, :guilabel:`Add entry`;
+*   the round library button (:guilabel:`Add content from library` /
+    :guilabel:`Close library`), and in the library the preview's
+    :guilabel:`Enlarge preview` and :guilabel:`Close preview`;
+*   the small settings button on an editable text (:guilabel:`Edit related
+    field settings`) and the link button on a link (:guilabel:`Edit link:
+    <field>`);
+*   in the field settings and the entries panel: :guilabel:`Back`,
+    :guilabel:`Close`, :guilabel:`Edit link`, :guilabel:`Remove color`, the
+    entry buttons (:guilabel:`Move up`, :guilabel:`Move down`, the
+    visibility switch, :guilabel:`Add after`, :guilabel:`Remove`) and the
+    :guilabel:`More actions` menu;
+*   the toolbar on an entry of the page (Entries on the page = ``rows``), in
+    the ``balloon`` mode.
+
+A button whose action is refused shows the reason as a second line.
+
+The balloon sits above the button and moves below it when there is no room
+above; it shifts sideways to stay inside the visible part of the page. It is
+drawn in the browser's top layer, so a container that cuts off its content
+(``overflow: hidden``), a transformed slider, a sticky site header or any
+``z-index`` of the site cannot hide or clip it. It brings its own colours
+(dark on a light backend, light on a dark one, with an outline that stays
+visible on any page background) and never covers its button. It goes away
+when the pointer leaves the button, the focus moves on, on Escape (also when
+the keyboard focus is still in the backend around the page), when the page
+scrolls and when the button is used. It never takes the focus and never
+catches a click; screen readers do not announce it a second time.
+
+The browser's own tooltips (``title``) are removed from these buttons, so
+two tooltips never show together.
+
+..  _usage-rich-text-editing:
+
+Rich text while editing
+=======================
+
+The Visual Editor edits rich text in CKEditor, whose stylesheet brings its
+own content defaults: Helvetica, black text, ``text-align: left``, a 12 px
+margin above the first and below the last block, and a list item's text on
+a line of its own below an inside marker. Four rules in
+:file:`Resources/Public/Css/editable-overrides.css` take these out of the
+way, so the text keeps the page's font, size, line height, colour, letter
+spacing, alignment and wrapping, its first and last block sit flush, and a
+list marker stays on the line of its text. They change nothing about how
+the site styles its rich text, and nothing on the published page (the file
+is loaded in edit mode only). Quotes, code, rules and tables stay the
+theme's work: what they should look like depends on the site.
 
 ..  _usage-add-entry:
 

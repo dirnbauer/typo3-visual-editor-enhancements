@@ -66,13 +66,14 @@ On the *Visual editor* tab of :guilabel:`User settings`:
 
     ..  confval:: tx_visualeditor_actionLabels
         :type: string
-        :default: caption
+        :default: balloon
 
         How the buttons of an element's action bar show their names:
-        ``caption`` (the pointed, focused or clicked button's name in a
-        reserved row below the icons), ``inline`` (every name beside its
-        icon), ``stacked`` (every name under its icon) or ``icons`` (icons
-        with tooltips only). Unknown values mean ``caption``. See
+        ``balloon`` (the pointed or focused button's name in a text balloon
+        above or below it, since 1.8.0), ``caption`` (the pointed, focused or
+        clicked button's name in a reserved row below the icons), ``inline``
+        (every name beside its icon) or ``stacked`` (every name under its
+        icon). ``icons`` (1.6/1.7) and unknown values mean ``balloon``. See
         :ref:`usage-action-bar-labels`.
 
     ..  confval:: tx_visualeditor_entriesLayout
