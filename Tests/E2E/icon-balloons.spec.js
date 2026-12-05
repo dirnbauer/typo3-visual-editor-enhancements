@@ -104,14 +104,15 @@ function pickCases(frame) {
 async function place(frame, item) {
   await frame.evaluate(({name, uid}) => {
     const node = document.querySelector(`ve-content-element[table="tt_content"][uid="${uid}"]`);
+    // Instant: a site's scroll-behavior: smooth would still be moving when the pointer arrives.
     if (name === 'top') {
-      scrollTo(0, 0);
+      scrollTo({top: 0, behavior: 'instant'});
     } else if (name === 'bottom') {
-      scrollTo(0, document.documentElement.scrollHeight);
+      scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
     } else if (name === 'top-edge') {
-      scrollBy(0, node.getBoundingClientRect().top + 5);
+      scrollBy({top: node.getBoundingClientRect().top + 5, behavior: 'instant'});
     } else {
-      node.scrollIntoView({block: 'center'});
+      node.scrollIntoView({block: 'center', behavior: 'instant'});
     }
   }, item);
   await frame.waitForTimeout(150);
@@ -124,8 +125,25 @@ async function place(frame, item) {
  * @param {import('@playwright/test').Locator} locator
  * @param {{x: number, y: number}|null} at offset inside the box, default the centre
  */
+/**
+ * Like Playwright's own stability check: the box must not move between three
+ * reads 80 ms apart (the Visual Editor places its bar after the hover).
+ */
+async function stableBox(page, locator) {
+  let box = await locator.boundingBox();
+  let stable = 0;
+  for (let i = 0; i < 30 && stable < 2; i++) {
+    await page.waitForTimeout(80);
+    const again = await locator.boundingBox();
+    const same = box !== null && again !== null && ['x', 'y', 'width', 'height'].every((key) => Math.abs(box[key] - again[key]) < 0.5);
+    stable = same ? stable + 1 : 0;
+    box = again;
+  }
+  return box;
+}
+
 async function pointAt(page, locator, at = null) {
-  const box = await locator.boundingBox();
+  const box = await stableBox(page, locator);
   if (box === null) {
     await locator.hover({force: true});
     return;
@@ -133,19 +151,36 @@ async function pointAt(page, locator, at = null) {
   await page.mouse.move(box.x + (at?.x ?? box.width / 2), box.y + (at?.y ?? box.height / 2), {steps: 2});
 }
 
-/** Puts the pointer on the element so the vendor shows its bar (a corner, never a nested element). */
+/**
+ * Puts the pointer on the element so the vendor shows its bar: on a point the
+ * element itself owns (elementFromPoint), not a nested element's and not a
+ * sticky site header lying over it, and without scrolling.
+ */
 async function showBar(frame, uid) {
-  const host = frame.locator(`ve-content-element[table="tt_content"][uid="${uid}"]`).first();
+  const point = await frame.evaluate((uid) => {
+    const host = document.querySelector(`ve-content-element[table="tt_content"][uid="${uid}"]`);
+    const rect = host.getBoundingClientRect();
+    const height = document.documentElement.clientHeight;
+    const width = document.documentElement.clientWidth;
+    const top = Math.max(rect.top, 0);
+    const bottom = Math.min(rect.bottom, height);
+    for (let y = top + 3; y < bottom - 1; y += 12) {
+      for (let x = Math.max(rect.left, 0) + 3; x < Math.min(rect.right, width) - 1; x += 24) {
+        const hit = document.elementFromPoint(x, y);
+        // The element itself or its own content, not a nested content element.
+        if (hit && host.contains(hit) && hit.closest('ve-content-element') === host) {
+          return {x, y};
+        }
+      }
+    }
+    return null;
+  }, uid);
   const page = frame.page();
-  const box = await host.boundingBox();
-  const viewport = await frame.evaluate(() => document.documentElement.clientHeight);
-  const frameBox = await (await frame.frameElement()).boundingBox();
-  // A point of the element inside the frame's viewport: its top-left corner, or just below the frame's top.
-  const y = Math.max(box.y + 3, frameBox.y + 3);
-  if (y > frameBox.y + viewport - 3) {
-    await host.hover({position: {x: 3, y: 3}, force: true});
+  if (point === null) {
+    await frame.locator(`ve-content-element[table="tt_content"][uid="${uid}"]`).first().hover({position: {x: 3, y: 3}, force: true});
   } else {
-    await page.mouse.move(box.x + 3, y, {steps: 2});
+    const frameBox = await (await frame.frameElement()).boundingBox();
+    await page.mouse.move(frameBox.x + point.x, frameBox.y + point.y, {steps: 2});
   }
   await frame.waitForFunction((uid) => document.querySelector(`ve-content-element[table="tt_content"][uid="${uid}"]`)
     .shadowRoot.querySelector('.action-bar')?.classList.contains('hovered'), uid, {timeout: 5000}).catch(() => {});
@@ -182,23 +217,62 @@ for (const pageId of pages) {
             await pointAt(page, control);
           };
           const label = `page ${pageId} @${width} ${item.case} uid ${item.uid} "${name}"`;
+          // A button that something outside its own element covers (a sticky site header over
+          // the Visual Editor's pinned bar) cannot be pointed at by anyone: recorded, not a balloon failure.
+          await place(frame, item);
+          await showBar(frame, item.uid);
+          await stableBox(page, control);
+          const cover = await control.evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+            const host = node.getRootNode().host;
+            return hit === null || hit === host || host?.contains(hit) ? null : `${hit.localName}.${[...hit.classList].join('.')}`;
+          });
+          if (cover !== null) {
+            results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: null, coveredBy: cover});
+            continue;
+          }
           let state;
           try {
             state = await checkControl(page, control, {text: name, label, away, hover, doc: frame.locator('html')});
             results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: true, side: state.side, balloon: state.balloon, viewport: state.viewport});
           } catch (error) {
-            results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: false, error: String(error.message).split('\n')[0]});
+            const diagnosis = await control.evaluate((node) => {
+              const rect = node.getBoundingClientRect();
+              const x = rect.left + rect.width / 2;
+              const y = rect.top + rect.height / 2;
+              let hit = document.elementFromPoint(x, y);
+              let path = hit ? [hit.localName + '.' + [...hit.classList].join('.')] : [];
+              while (hit?.shadowRoot) {
+                const inner = hit.shadowRoot.elementFromPoint(x, y);
+                if (!inner || inner === hit) { break; }
+                hit = inner;
+                path.push(hit.localName + '.' + [...hit.classList].join('.'));
+              }
+              const bar = node.closest('.action-bar');
+              return {rect: [rect.left, rect.top, rect.width, rect.height].map(Math.round), hitPath: path, barClass: bar?.className,
+                barOpacity: bar ? getComputedStyle(bar).opacity : null, scrollY: Math.round(scrollY)};
+            }).catch((e) => ({error: String(e)}));
+            results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: false, error: String(error.message).split('\n')[0], diagnosis});
             throw error;
           }
         }
-        // One screenshot per case: the last button, pointer on it.
-        if (names.length > 0) {
-          const last = frame.locator(`ve-content-element[table="tt_content"][uid="${item.uid}"] .action-bar .button[aria-label="${names.at(-1)}"]`).first();
+        // One screenshot per case: the last reachable button, pointer on it; a
+        // bar covered by the site entirely gets its screenshot as evidence.
+        const reachable = results.filter((result) => result.case === item.case && result.uid === item.uid && result.ok === true).map((result) => result.control);
+        const suffix = scheme ? `-${scheme}` : '';
+        if (reachable.length > 0) {
+          const last = frame.locator(`ve-content-element[table="tt_content"][uid="${item.uid}"] .action-bar .button[aria-label="${reachable.at(-1)}"]`).first();
           await place(frame, item);
           await showBar(frame, item.uid);
           await pointAt(page, last);
-          await expectBalloon(last, names.at(-1));
-          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-${item.case}${scheme ? `-${scheme}` : ''}.png`)});
+          await expectBalloon(last, reachable.at(-1));
+          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-${item.case}${suffix}.png`)});
+          await page.mouse.move(away.x, away.y);
+        } else if (names.length > 0) {
+          await place(frame, item);
+          await showBar(frame, item.uid);
+          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-${item.case}-bar-covered-by-site${suffix}.png`)});
           await page.mouse.move(away.x, away.y);
         }
       }
