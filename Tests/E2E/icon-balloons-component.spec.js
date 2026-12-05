@@ -2,7 +2,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {expect, test} from '@playwright/test';
 import {actionBarHarness, element, screenshotDir} from './support/action-bar-harness.js';
-import {balloonState, checkControl, expectBalloon, expectNoBalloonFor} from './support/balloons.js';
+import {balloonState, checkControl, expectBalloon, expectNoBalloonFor, isTopMostAtCentre} from './support/balloons.js';
 
 /**
  * Text balloons of the icon-only controls (Frontend/icon-balloon.js) against
@@ -317,4 +317,47 @@ test('Escape on a keyboard balloon does not hold off a later hover of the same b
   await settings.hover({position: {x: 3, y: 3}});
   await page.waitForTimeout(250);
   expect((await balloonState(settings)).shown, 'a pointer dismissal holds until the pointer leaves').toBe(false);
+});
+
+for (const width of [1440, 1024]) {
+  test(`${width} px: a bar pinned at the top goes below a sticky header that would cover it, and back when the header hides`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    await harness(page, {css: `${CSS} .sticky { z-index: 2147483000; } ve-content-element[uid="17"] { min-height: 1600px; }`});
+    // Scroll the tall element's top 400px past the viewport: the Visual Editor pins its bar at y = 0, under the header.
+    await page.evaluate(() => {
+      const target = document.querySelector('ve-content-element[uid="17"]');
+      scrollBy({top: target.getBoundingClientRect().top + 400, behavior: 'instant'});
+    });
+    const host = page.locator(ce(17));
+    const box = await host.boundingBox();
+    await page.mouse.move(box.x + 30, 400);
+    await page.waitForFunction(() => document.querySelector('ve-content-element[uid="17"]').shadowRoot.querySelector('.action-bar').classList.contains('hovered'));
+    const names = await page.locator(`${ce(17)} .action-bar .button:not([hidden])`).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
+    await expect.poll(() => page.evaluate(() => document.querySelector('ve-content-element[uid="17"]').shadowRoot.querySelector('.action-bar').getBoundingClientRect().top)).toBeGreaterThanOrEqual(64);
+    for (const name of names) {
+      expect(await isTopMostAtCentre(button(page, 17, name)), `${name} reachable`).toBe(true);
+    }
+    const control = button(page, 17, names.at(-1));
+    await control.hover();
+    const state = await expectBalloon(control, names.at(-1));
+    expect(state.inside && state.topmost && !state.overlapsControl).toBe(true);
+    await page.screenshot({path: join(shots, `component-pinned-under-sticky-header-${width}.png`), clip: {x: 0, y: 0, width: Math.min(width, 700), height: 260}});
+
+    // The header hides (as a hide-on-scroll header does): the bar goes back to the top.
+    await page.evaluate(() => { document.querySelector('.sticky').style.transform = 'translateY(-100%)'; });
+    await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('ve-content-element[uid="17"]').shadowRoot.querySelector('.action-bar').getBoundingClientRect().top))).toBeLessThan(10);
+  });
+}
+
+test('a site without fixed or sticky boxes: no bar is ever shifted', async ({page}) => {
+  await page.setViewportSize({width: 1024, height: 900});
+  await harness(page, {css: `${CSS} .sticky { position: static; }`});
+  for (const item of CASES) {
+    if (item.place) {
+      await item.place(page);
+    }
+    await showBar(page, item.uid);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate((uid) => document.querySelector(`ve-content-element[uid="${uid}"]`).shadowRoot.querySelector('.action-bar').style.translate, item.uid), item.name).toBe('');
+  }
 });

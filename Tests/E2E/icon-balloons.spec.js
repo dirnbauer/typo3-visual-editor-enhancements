@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {expect, test} from '@playwright/test';
 import {openEditFrame} from './support/backend.js';
-import {checkControl, expectBalloon} from './support/balloons.js';
+import {checkControl, expectBalloon, isTopMostAtCentre} from './support/balloons.js';
 
 /**
  * Text balloons of every icon-only control (Frontend/icon-balloon.js) on real
@@ -201,6 +201,8 @@ for (const pageId of pages) {
       const away = {x: offset.x + offset.width - 3, y: offset.y + offset.height - 3};
       const cases = await pickCases(frame);
       expect(cases.length, 'content elements with an action bar').toBeGreaterThan(0);
+      /** @type {string[]} */
+      const covered = [];
       await mkdir(shots, {recursive: true});
 
       for (const item of cases) {
@@ -229,7 +231,9 @@ for (const pageId of pages) {
             return hit === null || hit === host || host?.contains(hit) ? null : `${hit.localName}.${[...hit.classList].join('.')}`;
           });
           if (cover !== null) {
-            results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: null, coveredBy: cover});
+            // Since 1.8.0 Frontend/action-bar-placement.js keeps bars out from under the site's boxes: a failure.
+            results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: false, coveredBy: cover});
+            covered.push(`${item.case} uid ${item.uid} "${name}" under ${cover}`);
             continue;
           }
           let state;
@@ -276,6 +280,7 @@ for (const pageId of pages) {
           await page.mouse.move(away.x, away.y);
         }
       }
+      expect(covered, 'no action-bar button is covered by the site').toEqual([]);
     });
 
     test(`page ${pageId} at ${width} px module width: floating library button, library preview, field settings and context chip`, async ({page}) => {
@@ -357,6 +362,102 @@ for (const pageId of pages) {
       }
       results.push({page: pageId, width, case: 'other controls', checked});
       expect(checked.length, 'at least the floating library button or the field settings were checked').toBeGreaterThan(0);
+    });
+  }
+}
+
+/**
+ * Every button of every shown action bar is reachable: the top-most element at
+ * its own centre and clickable without the page scrolling (Playwright's trial
+ * click), at several scroll positions of each page and in the middle of every
+ * element taller than the frame. On a page without fixed or sticky boxes (Camino)
+ * no bar is shifted at all, as in 1.7.0.
+ *
+ * VEE_REACH_PAGES   default 505,1253,666,99
+ */
+const reachPages = (process.env.VEE_REACH_PAGES ?? '505,1253,666,99').split(',').map(Number).filter(Boolean);
+for (const pageId of reachPages) {
+  for (const width of widths) {
+    test(`page ${pageId} at ${width} px module width: every action-bar button is reachable at every scroll position`, async ({page}) => {
+      test.setTimeout(900000);
+      await page.goto('/typo3/');
+      await setModuleWidth(page, width);
+      const frame = await openEditFrame(page, pageId);
+      const frameBox = await (await frame.frameElement()).boundingBox();
+      const positions = await frame.evaluate(() => {
+        const max = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        const list = [0, 0.25, 0.5, 0.75, 1].map((share) => ({name: `${Math.round(share * 100)}%`, y: Math.round(max * share)}));
+        const height = document.documentElement.clientHeight;
+        for (const node of document.querySelectorAll('ve-content-element[table="tt_content"]')) {
+          const rect = node.getBoundingClientRect();
+          if (rect.height > height) {
+            list.push({name: `middle of uid ${node.getAttribute('uid')}`, y: Math.round(rect.top + scrollY + rect.height / 2 - height / 2)});
+          }
+        }
+        return list.slice(0, 12);
+      });
+      const failures = [];
+      let reachable = 0;
+      let shifted = 0;
+      for (const position of positions) {
+        await frame.evaluate((y) => scrollTo({top: y, behavior: 'instant'}), position.y);
+        await page.waitForTimeout(150);
+        const uids = await frame.evaluate(() => [...document.querySelectorAll('ve-content-element[table="tt_content"]')]
+          .filter((node) => node.shadowRoot?.querySelector('.action-bar') && node.parentElement?.closest('ve-content-element') === null)
+          .filter((node) => { const r = node.getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > 40; })
+          .slice(0, 5).map((node) => node.getAttribute('uid')));
+        for (const uid of uids) {
+          const point = await frame.evaluate((uid) => {
+            const host = document.querySelector(`ve-content-element[table="tt_content"][uid="${uid}"]`);
+            const rect = host.getBoundingClientRect();
+            for (let y = Math.max(rect.top, 0) + 3; y < Math.min(rect.bottom, innerHeight) - 1; y += 12) {
+              for (let x = Math.max(rect.left, 0) + 3; x < Math.min(rect.right, innerWidth) - 1; x += 24) {
+                const hit = document.elementFromPoint(x, y);
+                if (hit && host.contains(hit) && hit.closest('ve-content-element') === host) {
+                  return {x, y};
+                }
+              }
+            }
+            return null;
+          }, uid);
+          if (point === null) {
+            continue;
+          }
+          await page.mouse.move(frameBox.x + point.x, frameBox.y + point.y, {steps: 2});
+          await page.waitForTimeout(300);
+          const bar = frame.locator(`ve-content-element[table="tt_content"][uid="${uid}"] .action-bar`).first();
+          if (!await bar.evaluate((node) => node.classList.contains('hovered'))) {
+            continue;
+          }
+          if (await bar.evaluate((node) => node.style.translate !== '')) {
+            shifted++;
+          }
+          const names = await bar.evaluate((node) => [...node.querySelectorAll('.button')]
+            .filter((button) => !button.hidden && button.getBoundingClientRect().width > 0).map((button) => button.getAttribute('aria-label')));
+          for (const name of names) {
+            const control = bar.locator(`.button[aria-label="${name}"]`).first();
+            const before = await frame.evaluate(() => scrollY);
+            const top = await isTopMostAtCentre(control);
+            const clickable = top && await control.click({trial: true, timeout: 3000}).then(() => true).catch(() => false);
+            const after = await frame.evaluate(() => scrollY);
+            if (top && clickable && before === after) {
+              reachable++;
+            } else {
+              failures.push(`${position.name} uid ${uid} "${name}": top-most ${top}, trial click ${clickable}, scrolled ${after - before}`);
+            }
+          }
+        }
+        if (position.name.startsWith('middle')) {
+          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-reach-${position.name.replace(/\s+/g, '-')}${scheme ? `-${scheme}` : ''}.png`)});
+        }
+      }
+      results.push({page: pageId, width, case: 'reachability', positions: positions.length, reachable, shifted, failures});
+      test.info().annotations.push({type: 'reachable', description: `${reachable} buttons, ${shifted} shifted bars, ${failures.length} failures`});
+      expect(failures).toEqual([]);
+      expect(reachable).toBeGreaterThan(0);
+      if (pageId === 99) {
+        expect(shifted, 'Camino has no fixed or sticky boxes over a bar: nothing moves').toBe(0);
+      }
     });
   }
 }

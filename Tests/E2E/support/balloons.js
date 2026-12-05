@@ -135,3 +135,31 @@ export async function checkControl(page, control, {text, label, away, hover = ()
   }
   return state;
 }
+
+/**
+ * Whether the control is the top-most element at its own centre (through
+ * open shadow roots): what a pointer there would hit.
+ * @param {import('@playwright/test').Locator} control
+ */
+export function isTopMostAtCentre(control) {
+  return control.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    let hit = document.elementFromPoint(x, y);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) {
+        break;
+      }
+      hit = inner;
+    }
+    // The hit or one of its composed ancestors (across shadow roots) is the control.
+    for (let current = hit; current; current = current.parentNode ?? current.host ?? null) {
+      if (current === node) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
