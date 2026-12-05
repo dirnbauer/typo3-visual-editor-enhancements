@@ -156,6 +156,8 @@ class IconBalloon {
     this.lastRect = '';
     this.press = null;
     this.touchTimer = 0;
+    /** @type {{control: Element, source: string, frames: number}|null} a control still fading in under the pointer */
+    this.pending = null;
   }
 
   install() {
@@ -367,10 +369,20 @@ class IconBalloon {
    */
   show(control, source) {
     const text = balloonText(control);
-    if (text === '' || !this.#visible(control)) {
+    if (text === '') {
       this.hide();
       return;
     }
+    if (!this.#visible(control)) {
+      this.hide();
+      // A control that fades in on hover (the library's zoom button, a bar
+      // the vendor just revealed) is still at opacity 0 when the pointer
+      // arrives: try again for a few frames instead of waiting for a move.
+      this.pending = {control, source, frames: 0};
+      this.frame = requestAnimationFrame(() => this.#retry());
+      return;
+    }
+    this.pending = null;
     const host = this.#ensureHost();
     this.control = control;
     this.source = source;
@@ -393,8 +405,26 @@ class IconBalloon {
     this.frame = requestAnimationFrame(() => this.#follow());
   }
 
+  #retry() {
+    const pending = this.pending;
+    if (pending === null) {
+      return;
+    }
+    if (this.#visible(pending.control)) {
+      this.pending = null;
+      this.show(pending.control, pending.source);
+      return;
+    }
+    if (++pending.frames > 30) {
+      this.pending = null;
+      return;
+    }
+    this.frame = requestAnimationFrame(() => this.#retry());
+  }
+
   hide() {
     cancelAnimationFrame(this.frame);
+    this.pending = null;
     clearTimeout(this.touchTimer);
     this.control = null;
     this.source = null;

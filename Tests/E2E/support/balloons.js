@@ -95,18 +95,23 @@ export function assertPlacement(state, label) {
  * leave hides it. Keyboard focus: shown; Escape hides it.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} control
- * @param {{text: string, label: string, away: {x: number, y: number}, hover?: () => Promise<void>, focus?: boolean}} options
+ * @param {{text: string, label: string, away: {x: number, y: number}, hover?: () => Promise<void>, focus?: boolean, doc?: import('@playwright/test').Locator}} options
  *   away: a page point where the pointer leaves the control (page coordinates)
+ *   doc: any element of the control's document (default: the control) - Escape may close the panel the control is in
  *   hover: brings the control on screen and puts the pointer on it (default: control.hover())
  * @return {Promise<object>} the state measured on hover
  */
-export async function checkControl(page, control, {text, label, away, hover = () => control.hover(), focus = true}) {
+export async function checkControl(page, control, {text, label, away, hover = () => control.hover(), focus = true, doc = control}) {
   await hover();
   const state = await expectBalloon(control, text);
   assertPlacement(state, `${label} (hover)`);
 
   await page.keyboard.press('Escape');
-  await expectNoBalloonFor(control, text);
+  await expectNoBalloonFor(doc, text);
+  if (await control.count() === 0) {
+    // Escape closed the panel the control lives in: nothing left to leave.
+    return state;
+  }
 
   await page.mouse.move(away.x, away.y);
   await hover();
@@ -115,8 +120,12 @@ export async function checkControl(page, control, {text, label, away, hover = ()
   await expectNoBalloonFor(control, text);
 
   if (focus) {
-    // A key press first: script focus is then "keyboard" focus (:focus-visible).
+    // A key press in the control's own document first: script focus is then
+    // "keyboard" focus (:focus-visible). In the backend the key would land in
+    // the module shell otherwise, so focus once, press, blur, focus again.
+    await control.focus();
     await page.keyboard.press('Shift');
+    await control.evaluate((node) => node.blur());
     await control.focus();
     const focused = await expectBalloon(control, text);
     assertPlacement(focused, `${label} (focus)`);

@@ -151,7 +151,7 @@ for (const pageId of pages) {
           const label = `page ${pageId} @${width} ${item.case} uid ${item.uid} "${name}"`;
           let state;
           try {
-            state = await checkControl(page, control, {text: name, label, away, hover});
+            state = await checkControl(page, control, {text: name, label, away, hover, doc: frame.locator('html')});
             results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: true, side: state.side, balloon: state.balloon, viewport: state.viewport});
           } catch (error) {
             results.push({page: pageId, width, frameWidth: measuredWidth, case: item.case, uid: item.uid, control: name, ok: false, error: String(error.message).split('\n')[0]});
@@ -185,7 +185,7 @@ for (const pageId of pages) {
       const fab = frame.locator('ve-element-library-button .fab');
       if (await fab.count() > 0) {
         const name = await fab.getAttribute('aria-label');
-        const state = await checkControl(page, fab, {text: name, label: `FAB page ${pageId} @${width}`, away});
+        const state = await checkControl(page, fab, {text: name, label: `FAB page ${pageId} @${width}`, away, doc: frame.locator('html')});
         checked.push({control: 'library button', name, side: state.side});
         // The library panel: the zoom (loupe) button of the first preview.
         await fab.click();
@@ -193,7 +193,7 @@ for (const pageId of pages) {
         if (await loupe.waitFor({state: 'visible', timeout: 30000}).then(() => true).catch(() => false)) {
           await loupe.scrollIntoViewIfNeeded();
           const loupeName = await loupe.getAttribute('aria-label');
-          const loupeState = await checkControl(page, loupe, {text: loupeName, label: `loupe page ${pageId} @${width}`, away, focus: false});
+          const loupeState = await checkControl(page, loupe, {text: loupeName, label: `loupe page ${pageId} @${width}`, away, focus: false, doc: frame.locator('html')});
           checked.push({control: 'preview zoom', name: loupeName, side: loupeState.side});
           await page.screenshot({path: join(shots, `lab-${pageId}-${width}-library-loupe.png`)});
         }
@@ -213,10 +213,15 @@ for (const pageId of pages) {
         const close = frame.locator('ve-field-chooser .closeButton[aria-label]').last();
         await close.waitFor({state: 'visible', timeout: 30000});
         const name = await close.getAttribute('aria-label');
-        const state = await checkControl(page, close, {text: name, label: `field settings close page ${pageId} @${width}`, away, focus: false});
-        checked.push({control: 'field settings close', name, side: state.side});
+        await close.hover();
+        await expectBalloon(close, name);
         await page.screenshot({path: join(shots, `lab-${pageId}-${width}-field-settings-close.png`)});
-        await close.click();
+        // Escape closes the panel and its balloon.
+        const state = await checkControl(page, close, {text: name, label: `field settings close page ${pageId} @${width}`, away, focus: false, doc: frame.locator('html')});
+        checked.push({control: 'field settings close', name, side: state.side});
+        if (await close.count() > 0) {
+          await close.click();
+        }
       }
 
       // The context chip on an editable output (needs User settings > context buttons).
