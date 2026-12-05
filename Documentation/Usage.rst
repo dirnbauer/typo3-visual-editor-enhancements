@@ -148,6 +148,25 @@ catches a click; screen readers do not announce it a second time.
 The browser's own tooltips (``title``) are removed from these buttons, so
 two tooltips never show together.
 
+..  _usage-action-bar-placement:
+
+Action bars stay clear of the site's header
+===========================================
+
+The Visual Editor puts an element's action bar on the element's top edge,
+and pins it to the top of the visible page when that edge is scrolled away.
+A site header that stays on screen (``position: fixed`` or ``sticky``) lies
+exactly there. Since 1.8.0 every shown action bar moves out from under
+whatever the site keeps on screen: below a header (and a bar stuck right
+below it; the site's ``scroll-padding-top`` counts while such a header is
+there), above a fixed bar at the bottom, and sideways out of a fixed side
+element. The boxes are found by measuring the page, not by a theme's class
+names, and measured again on scroll, on resize and when they change size; a
+header that hides on scroll frees the space again. When no place is free,
+the top wins: the bar stays reachable below the header. On a page without
+such boxes nothing moves. The bar is moved with the CSS ``translate``
+property; the Visual Editor is not patched.
+
 ..  _usage-rich-text-editing:
 
 Rich text while editing

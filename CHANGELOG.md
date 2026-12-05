@@ -8,8 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.8.0] — not released yet (prepared 2026-12-05)
 
-Text balloons on every icon-only button, and rich text that keeps the page's
-type while CKEditor edits it. Tested with TYPO3 14.3.12 and
+Text balloons on every icon-only button, action bars that a site's sticky
+header can no longer cover, and rich text that keeps the page's type while
+CKEditor edits it. Tested with TYPO3 14.3.12 and
 friendsoftypo3/visual-editor 1.12.0.
 
 ### Behaviour changes
@@ -19,6 +20,7 @@ friendsoftypo3/visual-editor 1.12.0.
 | Action-bar labels default | `tx_visualeditor_actionLabels = caption` (the name in a reserved row below the icons) | `balloon`: the name in a text balloon above (or below) the pointed or focused icon; the bar keeps its icons and its size | User TSconfig `setup.override.tx_visualeditor_actionLabels = caption`. A user who saved the User settings since 1.6 has `caption` stored and keeps it until they choose `balloon` (or an override sets it) |
 | `icons` | icons with native tooltips | read as `balloon` (the balloon replaces the native tooltip); no longer offered in User settings | none |
 | Native `title` tooltips on icon-only buttons | the browser's delayed tooltip, also next to the caption | removed (emptied on the Visual Editor's own bar buttons in `balloon` mode), so two tooltips never show together; a refused button's reason moves to the balloon's second line and to `aria-description` | `caption`, `inline` and `stacked` keep the reason as `title` on refused bar buttons |
+| Action bar under a site's fixed or sticky header | the Visual Editor pins the bar of an element whose top is scrolled away at the viewport's top, under the header: no button reachable (lab: every bar of a page whose elements are taller than the frame) | the bar moves below the header (and out of fixed bottom or side boxes) by a measured `translate`; nothing moves on a page without such boxes | none (the Visual Editor itself is unchanged) |
 | Rich text while editing | CKEditor's Helvetica, `#000`, `text-align: left`, 12px edge margins, list text on its own line under an inside marker | the page's font, size, line height, colour, letter spacing, alignment and wrapping; first and last block flush; marker on its text's line | remove the four rules from `editable-overrides.css` in a sitepackage override (not recommended) |
 
 ### Added
@@ -47,6 +49,20 @@ friendsoftypo3/visual-editor 1.12.0.
 
 ### Fixed
 
+- An action bar never sits under the site's own header:
+  `Frontend/action-bar-placement.js` measures the page's `position: fixed`
+  and `sticky` boxes (and absolutely positioned boxes hanging from them, a
+  mega menu) and shifts every shown bar out from under them - below a header
+  chained down from the top edge (`scroll-padding-top` counts while one is
+  there), above a fixed bottom bar, sideways out of a fixed side box; the top
+  wins when nothing is free. Re-measured on scroll, resize, size changes of
+  those boxes and changes of the bar. Pure rule in `Shared/bar-occlusion.js`.
+- Caption label mode with Visual Editor 1.12: the row is reserved as bottom
+  padding; the bar's `::after` is the vendor's pointer bridge now (the row had
+  vanished and captions overlapped the icons; on touch the bridge was removed).
+- The anchored entries panel, the context chip and the link button re-anchor
+  once more two frames after a scroll (`ViewportTracker`): the Visual Editor
+  pins the bar in its own scroll handler, so the anchored panel lagged.
 - Rich text in the Visual Editor takes the page's type: four rules in
   `Resources/Public/Css/editable-overrides.css`, scoped to
   `ve-editable-rich-text`, take CKEditor's content defaults out of the way
@@ -74,11 +90,23 @@ friendsoftypo3/visual-editor 1.12.0.
   screenshots. `rich-text-overrides-component.spec.js` with rte_ckeditor's
   real `editor.css`: layered, Camino-like and plain themes, and each rule on
   its own.
+- Node: `bar-occlusion.test.js` (header, chained bars, hidden header, partial
+  width, scroll-padding-top, bottom bar, top wins, side boxes, modal backdrop,
+  a grid of header heights and bar positions never intersecting).
+- Component: a bar pinned under a sticky header moves below it and back when
+  the header hides (1440 and 1024 px); no bar moves on a page without fixed or
+  sticky boxes.
 - Lab specs (enhancements project): `icon-balloons.spec.js` (every action-bar
-  button of the placement cases picked on real pages, the library button,
-  preview zoom, field settings close, context chip) and
-  `rich-text-overrides.spec.js` (editor against the published page, rules on
-  and off).
+  button of the placement cases picked on real pages - a button covered by the
+  site fails -, every shown bar button top-most at its centre and passing a
+  trial click without scrolling at 0/25/50/75/100% and in the middle of every
+  element taller than the frame, nothing shifted on a page without such boxes,
+  the library button, preview zoom, field settings close, the context chip and
+  the link button) and `rich-text-overrides.spec.js` (editor against the
+  published page, rules on and off).
+- Specs adapted to Visual Editor 1.12: the anchored panel is checked against
+  its pinned trigger; `invalidCount` counts only invalid fields with a staged
+  change, so an invalid unchanged field no longer blocks entry actions.
 - The component harness maps Core 14.3.12's `@typo3/backend/utility/` and
   `@typo3/backend/severity.js`; without them no component spec booted.
 

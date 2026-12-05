@@ -237,6 +237,13 @@ The labels (:ref:`usage-action-bar-labels`) patch nothing. Audited against
     ``aria-label``, and Lit writes it again only when the label changes.
     The balloon itself is one body-level element of ours in the frame
     document's top layer; nothing is added to the bar.
+*   1.8.0: the ``caption`` row is reserved as bottom padding of the bar
+    (``!important`` over the vendor's inline ``padding-bottom``). Visual
+    Editor 1.12 gave the bar an absolutely positioned ``::after`` of its own
+    (the pointer bridge to the frame), which 1.6-1.7 used as the caption row.
+*   1.8.0: a shown bar that a fixed or sticky box of the site would cover
+    gets an inline ``translate`` (:ref:`usage-action-bar-placement`); the
+    vendor's ``top``, ``bottom`` and ``--_ve-action-bar-top`` stay untouched.
 *   Should a later Visual Editor render labels of its own (a ``.label``
     element in the bar, or ``veInfo.actionBarLabels``), only the label rules
     are skipped. The base rules are still adopted (one sheet of ours per
