@@ -1,5 +1,5 @@
 import {fieldChooserMode, fieldChooserTables, isContextButtonsEnabled} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
-import {fetchFieldOptions} from '@webconsulting/visual-editor-enhancements/Shared/field-options-cache.js';
+import {DWELL_MS, limitedFieldOptions} from '@webconsulting/visual-editor-enhancements/Frontend/field-chooser-warmup.js';
 import {relatedFields} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser/related-fields.js';
 
 /**
@@ -113,9 +113,16 @@ function attachOutputAffordance(output, record) {
   let hovering = false;
   const show = async () => {
     hovering = true;
+    // The same dwell and request limit as the panel prefetch
+    // (Frontend/field-chooser-warmup.js): a pointer sweeping over the page's
+    // texts requests nothing.
+    await new Promise((resolve) => setTimeout(resolve, DWELL_MS));
+    if (!hovering) {
+      return;
+    }
     let payload;
     try {
-      payload = await fetchFieldOptions(record.table, record.uid);
+      payload = await limitedFieldOptions(record.table, record.uid);
     } catch {
       return; // endpoint failure: silently show no button
     }

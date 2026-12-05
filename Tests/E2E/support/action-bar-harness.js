@@ -110,17 +110,19 @@ export function element(uid, cType, name, inner) {
  *   veInfo: extra window.veInfo keys (e.g. actionBarLabels: true for a vendor that renders its own labels)
  *   collectionRows: the user's on-page row layer mode (panel | appender | rows)
  *   body/payload/save: replace the page content, the ?veFieldOptions fields or the /save answer (null = the default)
- * @return {Promise<{posts: object[], state: {created: boolean}}>}
+ * @return {Promise<{posts: object[], state: {created: boolean, requests: object[]}}>}
  */
 export async function actionBarHarness(page, {mode = 'caption', collectionTypes = {tt_content: {feature_cards: ['cards']}}, lang = 'en',
   scheme = 'light', field = {}, inlineRecords = true, markers = false, layout = 'inspector', htmlLang = null, veInfo = {},
-  collectionRows = 'panel', body = null, payload = null, save = null, css = ''} = {}) {
+  collectionRows = 'panel', body = null, payload = null, save = null, css = '', optionsDelay = 0, moduleDelay = 0, contextButtons = false} = {}) {
   const imports = await importMap();
   const lang_ = await labels(lang);
   const posts = [];
-  const state = {created: false};
+  /** @type {Array<{kind: 'options'|'chooser-module', url: string, at: number}>} every ?veFieldOptions and field-chooser module request, with its time */
+  const requests = [];
+  const state = {created: false, requests};
   const config = {actionLabelMode: mode, inlineRecordsEnabled: inlineRecords, fieldChooserMode: 'tabs', fieldChooserTables: ['tt_content'],
-    elementLibraryEnabled: false, contextButtonsEnabled: false, editableLinksEnabled: false, elementRefreshEnabled: true, workspaceId: 0, colorScheme: scheme, entriesLayout: layout,
+    elementLibraryEnabled: false, contextButtonsEnabled: contextButtons, editableLinksEnabled: false, elementRefreshEnabled: true, workspaceId: 0, colorScheme: scheme, entriesLayout: layout,
     collectionRows};
   if (collectionTypes !== null) { config.collectionTypes = collectionTypes; }
   const html = () => `<!doctype html><html lang="${htmlLang ?? lang}"><head><meta charset="utf-8"><title>Action bar harness</title>
@@ -178,6 +180,10 @@ export async function actionBarHarness(page, {mode = 'caption', collectionTypes 
       return;
     }
     if (url.searchParams.has('veFieldOptions')) {
+      requests.push({kind: 'options', url: url.search, at: Date.now()});
+      if (optionsDelay > 0) {
+        await new Promise((resolve) => setTimeout(resolve, optionsDelay));
+      }
       const custom = payload?.(url, state);
       if (custom) {
         await route.fulfill({json: {fields: custom}});
@@ -198,6 +204,12 @@ export async function actionBarHarness(page, {mode = 'caption', collectionTypes 
     if (STUBS[url.pathname]) {
       await route.fulfill({contentType: 'text/javascript', body: STUBS[url.pathname]});
       return;
+    }
+    if (url.pathname.startsWith('/extension/Frontend/components/ve-field-chooser')) {
+      requests.push({kind: 'chooser-module', url: url.pathname, at: Date.now()});
+      if (moduleDelay > 0) {
+        await new Promise((resolve) => setTimeout(resolve, moduleDelay));
+      }
     }
     for (const [prefix, base] of [['/extension/', resources], ['/contrib/', contrib], ['/corejs/', coreJs], ['/backendjs/', backendJs], ['/vendor/', vendor]]) {
       if (url.pathname.startsWith(prefix)) {

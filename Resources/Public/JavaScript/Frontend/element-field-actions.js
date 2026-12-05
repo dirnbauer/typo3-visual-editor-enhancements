@@ -75,8 +75,15 @@ export function injectFieldChooserAction(element) {
   const button = makeButton('field-chooser', {label: translate('frontend.actionBar.settings', 'Settings'),
     icon: slidersIconSvg(16), popup: true});
   button.addEventListener('click', async () => {
-    const {openFieldChooser} = await import('@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser.js');
-    openFieldChooser({...options(element, button), view: 'settings'});
+    // Normally preloaded (Frontend/field-chooser-warmup.js); should the module
+    // still be on its way, the button says it is busy until the panel opens.
+    button.setAttribute('aria-busy', 'true');
+    try {
+      const {openFieldChooser} = await import('@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser.js');
+      openFieldChooser({...options(element, button), view: 'settings'});
+    } finally {
+      button.removeAttribute('aria-busy');
+    }
   });
   insertAfterEdit(bar, button);
 }

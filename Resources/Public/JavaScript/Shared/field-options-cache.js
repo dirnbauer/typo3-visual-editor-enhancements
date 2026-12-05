@@ -42,9 +42,27 @@ async function requestFieldOptions(table, uid, context = []) {
  * @param {number} uid
  * @return {Promise<object>}
  */
-export function fetchFieldOptions(table, uid, context = []) {
-  const key = table + ':' + uid + ':' + JSON.stringify(context) + ':' + (window.veInfo?.languageId ?? 0) + ':' + (window.visualEditorEnhancements?.workspaceId ?? 0);
-  let promise = cache.get(key);
+const keyOf = (table, uid, context) => table + ':' + uid + ':' + JSON.stringify(context) + ':' + (window.veInfo?.languageId ?? 0) + ':' + (window.visualEditorEnhancements?.workspaceId ?? 0);
+
+/**
+ * Whether a request for this record is cached or in flight.
+ * @param {string} table
+ * @param {number} uid
+ */
+export function hasFieldOptions(table, uid, context = []) {
+  return cache.has(keyOf(table, uid, context));
+}
+
+/**
+ * @param {string} table
+ * @param {number} uid
+ * @param {Array} context
+ * @param {{fresh?: boolean}} options fresh: start a new request even while one
+ *   is in flight (the panel's "Try again" after a slow or lost answer)
+ */
+export function fetchFieldOptions(table, uid, context = [], {fresh = false} = {}) {
+  const key = keyOf(table, uid, context);
+  let promise = fresh ? undefined : cache.get(key);
   if (promise === undefined) {
     promise = requestFieldOptions(table, uid, context);
     cache.set(key, promise);

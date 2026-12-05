@@ -141,6 +141,16 @@
         <source>Loading…</source>
       </segment>
     </unit>
+    <unit id="frontend.fieldChooser.loadingSlow">
+      <segment>
+        <source>The server is slow to answer. Still loading…</source>
+      </segment>
+    </unit>
+    <unit id="frontend.fieldChooser.retry">
+      <segment>
+        <source>Try again</source>
+      </segment>
+    </unit>
     <unit id="frontend.fieldChooser.error">
       <segment>
         <source>Could not load field options.</source>

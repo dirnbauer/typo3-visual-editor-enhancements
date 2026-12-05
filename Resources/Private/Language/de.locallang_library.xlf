@@ -169,6 +169,18 @@
         <target>Wird geladen…</target>
       </segment>
     </unit>
+    <unit id="frontend.fieldChooser.loadingSlow">
+      <segment state="final">
+        <source>The server is slow to answer. Still loading…</source>
+        <target>Der Server antwortet langsam. Es wird weiter geladen…</target>
+      </segment>
+    </unit>
+    <unit id="frontend.fieldChooser.retry">
+      <segment state="final">
+        <source>Try again</source>
+        <target>Erneut versuchen</target>
+      </segment>
+    </unit>
     <unit id="frontend.fieldChooser.error">
       <segment state="final">
         <source>Could not load field options.</source>

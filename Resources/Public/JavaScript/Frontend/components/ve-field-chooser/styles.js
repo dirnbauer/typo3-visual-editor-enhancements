@@ -362,6 +362,62 @@ export const styles = [themeTokens, css`
       color: var(--ve-danger);
     }
 
+    /* Loading: the shape of the rows to come, shown at once. */
+    .skeleton {
+      display: grid;
+      gap: 12px;
+      padding: 4px 0 8px;
+    }
+
+    .skeletonRow {
+      display: grid;
+      gap: 6px;
+    }
+
+    .skeletonLabel,
+    .skeletonControl {
+      display: block;
+      height: 10px;
+      border-radius: var(--ve-radius-small);
+      background: var(--ve-surface-sunken);
+    }
+
+    .skeletonControl {
+      height: 30px;
+    }
+
+    .loadingNote {
+      margin-top: 4px;
+    }
+
+    .retryButton {
+      margin-top: 8px;
+      padding: 4px 10px;
+      border: 1px solid var(--ve-input-border);
+      border-radius: var(--ve-radius-small);
+      background: var(--ve-surface-raised);
+      color: var(--ve-text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .retryButton:focus-visible {
+      outline: 2px solid var(--ve-focus);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .skeletonLabel,
+      .skeletonControl {
+        animation: ve-skeleton 1.2s ease-in-out infinite alternate;
+      }
+    }
+
+    @keyframes ve-skeleton {
+      from { opacity: 1; }
+      to { opacity: .45; }
+    }
+
     .groupLabel {
       margin: 6px 0 -6px;
       padding-top: 8px;

@@ -16,6 +16,11 @@ import {highlightRow, joinChildren, onPageRow, rowsOf} from '@webconsulting/visu
 import {activeChildren, renderCollection, rovingItems, setRoving} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser/collections.js';
 import {styles} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser/styles.js';
 
+/** After this long without an answer the panel says the server is slow. */
+export const SLOW_MS = 2000;
+/** After this long without an answer the panel offers a new attempt. */
+export const RETRY_MS = 10000;
+
 /**
  * Singleton popover listing the editable "settings" fields of one content
  * record - static single-value selects, category trees, links, checkboxes and
@@ -42,6 +47,10 @@ export class VeFieldChooser extends LitElement {
     context: {type: Array, state: true},
     open: {type: Boolean, state: true, attribute: false},
     loading: {type: Boolean, state: true, attribute: false},
+    /** No answer after SLOW_MS: the panel says the server is slow. */
+    slow: {type: Boolean, state: true, attribute: false},
+    /** No answer after RETRY_MS (or an error): "Try again" is offered. */
+    retryable: {type: Boolean, state: true, attribute: false},
     error: {type: Boolean, state: true, attribute: false},
     fields: {type: Array, state: true, attribute: false},
     elementName: {type: String, state: true, attribute: false},
@@ -69,6 +78,9 @@ export class VeFieldChooser extends LitElement {
     this.rootRecord = null;
     this.open = false;
     this.loading = false;
+    this.slow = false;
+    this.retryable = false;
+    this.loadTimers = [];
     this.error = false;
     this.fields = [];
     this.elementName = '';
@@ -225,6 +237,7 @@ export class VeFieldChooser extends LitElement {
     this.open = false;
     this.trigger?.setAttribute('aria-expanded', 'false');
     this.loadSeq++;
+    this.#clearLoadTimers();
     this.#stopListening();
     this.#untrackPage();
     if (restoreFocus && this.returnFocus?.isConnected) {
@@ -357,20 +370,30 @@ export class VeFieldChooser extends LitElement {
    *   the current fields on screen until the new payload arrives (no "Loading…"
    *   flash, focus and scroll position stay in the entries list)
    */
-  async #load({keep = false} = {}) {
+  async #load({keep = false, fresh = false} = {}) {
     const selectedTabId = this.#tabs()[this.activeTab]?.id;
     const seq = ++this.loadSeq;
     keep = keep && this.fields.length > 0 && !this.error;
     this.loading = !keep;
     this.error = false;
-    if (!keep) { this.fields = []; }
+    this.#clearLoadTimers();
+    if (!keep) {
+      this.fields = [];
+      // A slow server must not leave the panel mute: say so after SLOW_MS,
+      // offer a new attempt after RETRY_MS.
+      this.loadTimers = [
+        setTimeout(() => { if (seq === this.loadSeq && this.loading) { this.slow = true; } }, SLOW_MS),
+        setTimeout(() => { if (seq === this.loadSeq && this.loading) { this.retryable = true; } }, RETRY_MS),
+      ];
+    }
     this.collapsedCategories = new Set();
     this.bodyMinHeight = 0;
     try {
-      const data = await fetchFieldOptions(this.table, this.uid, this.context);
+      const data = await fetchFieldOptions(this.table, this.uid, this.context, {fresh});
       if (seq !== this.loadSeq) {
         return; // superseded: another element was opened or the popover closed
       }
+      this.#clearLoadTimers();
       this.fields = data.fields || [];
       const restoredTab = this.#tabs().findIndex((tab) => tab.id === selectedTabId);
       if (restoredTab >= 0) { this.activeTab = restoredTab; }
@@ -387,9 +410,22 @@ export class VeFieldChooser extends LitElement {
       if (seq !== this.loadSeq) {
         return;
       }
+      this.#clearLoadTimers();
       this.error = true;
       this.loading = false;
     }
+  }
+
+  #clearLoadTimers() {
+    this.loadTimers.forEach((timer) => clearTimeout(timer));
+    this.loadTimers = [];
+    this.slow = false;
+    this.retryable = false;
+  }
+
+  /** "Try again": a new request, not the one still hanging in the shared cache. */
+  #retry() {
+    this.#load({fresh: true});
   }
 
   /**
@@ -749,12 +785,23 @@ export class VeFieldChooser extends LitElement {
     return html`${rendered}`;
   }
 
+  #renderRetry() {
+    return html`<button type="button" class="retryButton" @click=${() => this.#retry()}>${translate('frontend.fieldChooser.retry', 'Try again')}</button>`;
+  }
+
   #renderBody() {
     if (this.loading) {
-      return html`<p class="status" role="status">${translate('frontend.fieldChooser.loading', 'Loading…')}</p>`;
+      // At once: a skeleton of rows where the fields will be. The live region
+      // keeps one text, so it is announced once; the slow note is not live.
+      return html`<div class="skeleton" aria-hidden="true">
+          ${[72, 56, 64, 48].map((width) => html`<div class="skeletonRow"><span class="skeletonLabel" style="width:${width}%"></span><span class="skeletonControl"></span></div>`)}
+        </div>
+        <p class="visually-hidden" role="status">${translate('frontend.fieldChooser.loading', 'Loading…')}</p>
+        ${this.slow ? html`<p class="status loadingNote">${translate('frontend.fieldChooser.loadingSlow', 'The server is slow to answer. Still loading…')}</p>` : ''}
+        ${this.retryable ? this.#renderRetry() : ''}`;
     }
     if (this.error) {
-      return html`<p class="status isError" role="alert">${translate('frontend.fieldChooser.error', 'Could not load field options.')}</p>`;
+      return html`<p class="status isError" role="alert">${translate('frontend.fieldChooser.error', 'Could not load field options.')}</p>${this.#renderRetry()}`;
     }
     // Scoped mode: only the anchor field's own attributes, flat - the popover
     // title already names the field's section, so headings would only repeat it.

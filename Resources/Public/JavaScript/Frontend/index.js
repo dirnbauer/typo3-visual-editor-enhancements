@@ -6,6 +6,7 @@ import {injectFieldChooserAction, injectInlineRecordsAction, makeButton} from '@
 import {installActionBarLabels} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-labels.js';
 import {installIconBalloons} from '@webconsulting/visual-editor-enhancements/Frontend/icon-balloon.js';
 import {installActionBarPlacement} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-placement.js';
+import {preloadWhenIdle, prefetchOnIntent} from '@webconsulting/visual-editor-enhancements/Frontend/field-chooser-warmup.js';
 import {annotateCollectionRows} from '@webconsulting/visual-editor-enhancements/Frontend/collection-rows.js';
 import {applyTheme} from '@webconsulting/visual-editor-enhancements/Shared/theme-bridge.js';
 import {attachElementContextAffordance} from '@webconsulting/visual-editor-enhancements/Frontend/element-context-affordance.js';
@@ -65,6 +66,7 @@ async function initializeContentElementActions() {
       injectInlineRecordsAction(contentElement);
     }
     attachElementContextAffordance(contentElement);
+    prefetchOnIntent(contentElement);
     installActionBarLabels(contentElement);
     annotateCollectionRows(contentElement);
     rowLayer?.attachRowLayer(contentElement);
@@ -105,5 +107,6 @@ function injectLibraryAction(contentElement, libraryModule) {
 initializeThemeBridge();
 installIconBalloons(document);
 installActionBarPlacement(document);
+preloadWhenIdle(window);
 initializeContentElementActions();
 initializeElementRefresh();
