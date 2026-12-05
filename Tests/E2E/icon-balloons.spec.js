@@ -461,3 +461,76 @@ for (const pageId of reachPages) {
     });
   }
 }
+
+/**
+ * The context chip and the link button on real pages: the chip on an editable
+ * whose field has settings of its own (Camino's header, page 99), the link
+ * button on a link whose label is focused (page 505). Focusing a label places
+ * the caret only; nothing is typed or saved.
+ *
+ * VEE_CHIP_PAGE default 99, VEE_LINK_PAGE default 505
+ */
+test('the context chip and the link button show their balloons on real pages', async ({page}) => {
+  test.setTimeout(600000);
+  await page.goto('/typo3/');
+  await setModuleWidth(page, 1440);
+  const checked = [];
+
+  // Context chip.
+  let frame = await openEditFrame(page, Number(process.env.VEE_CHIP_PAGE ?? 99));
+  let frameBox = await (await frame.frameElement()).boundingBox();
+  const away = {x: frameBox.x + frameBox.width - 3, y: frameBox.y + frameBox.height - 3};
+  const outputs = frame.locator('ve-content-element ve-editable-text, ve-content-element ve-editable-rich-text');
+  const chip = frame.locator('ve-context-chip .chip');
+  let chipOutput = null;
+  for (let i = 0; i < Math.min(await outputs.count(), 40) && chipOutput === null; i++) {
+    const output = outputs.nth(i);
+    await output.evaluate((node) => node.scrollIntoView({block: 'center', behavior: 'instant'}));
+    await pointAt(page, output);
+    if (await frame.waitForFunction(() => document.querySelector('ve-context-chip')?.hasAttribute('visible'), undefined, {timeout: 2500}).then(() => true).catch(() => false)) {
+      chipOutput = output;
+    }
+  }
+  expect(chipOutput, 'an editable with its own settings shows the context chip').not.toBeNull();
+  const chipName = await chip.getAttribute('aria-label');
+  const chipState = await checkControl(page, chip, {text: chipName, label: 'context chip', away, focus: false, doc: frame.locator('html'),
+    hover: async () => { await pointAt(page, chipOutput); await frame.waitForFunction(() => document.querySelector('ve-context-chip')?.hasAttribute('visible')); await pointAt(page, chip); }});
+  await pointAt(page, chipOutput);
+  await frame.waitForFunction(() => document.querySelector('ve-context-chip')?.hasAttribute('visible'));
+  await pointAt(page, chip);
+  await expectBalloon(chip, chipName);
+  await page.screenshot({path: join(shots, `lab-${process.env.VEE_CHIP_PAGE ?? 99}-1440-context-chip${scheme ? `-${scheme}` : ''}.png`)});
+  checked.push({control: 'context chip', name: chipName, side: chipState.side});
+
+  // Link button.
+  frame = await openEditFrame(page, Number(process.env.VEE_LINK_PAGE ?? 505));
+  frameBox = await (await frame.frameElement()).boundingBox();
+  const linkIndex = await frame.evaluate(() => [...document.querySelectorAll('ve-editable-link')].findIndex((link) => {
+    const group = link.previousElementSibling ?? link.parentElement;
+    const rect = group?.getBoundingClientRect();
+    return group?.querySelector('ve-editable-text') && rect && rect.width > 0 && rect.height > 0;
+  }));
+  expect(linkIndex, 'a link with an editable label').toBeGreaterThanOrEqual(0);
+  const focusLabel = () => frame.evaluate((index) => {
+    const link = document.querySelectorAll('ve-editable-link')[index];
+    const group = link.previousElementSibling ?? link.parentElement;
+    group.scrollIntoView({block: 'center', behavior: 'instant'});
+    const label = group.querySelector('ve-editable-text');
+    (label.shadowRoot?.querySelector('[contenteditable]') ?? label.querySelector('[contenteditable]') ?? label).focus({preventScroll: true});
+  }, linkIndex);
+  const linkButton = frame.locator('ve-editable-link .linkButton').nth(linkIndex);
+  await focusLabel();
+  await expect(linkButton).toHaveClass(/is-active/);
+  const linkName = await linkButton.getAttribute('aria-label');
+  const linkState = await checkControl(page, linkButton, {text: linkName, label: 'link button', away, focus: false, doc: frame.locator('html'),
+    hover: async () => { await focusLabel(); await pointAt(page, linkButton); }});
+  await focusLabel();
+  await pointAt(page, linkButton);
+  await expectBalloon(linkButton, linkName);
+  await page.screenshot({path: join(shots, `lab-${process.env.VEE_LINK_PAGE ?? 505}-1440-link-button${scheme ? `-${scheme}` : ''}.png`)});
+  checked.push({control: 'link button', name: linkName, side: linkState.side});
+  await frame.evaluate(() => document.activeElement?.blur());
+  // Nothing was staged: the editor's save button has nothing to save.
+  expect(await frame.evaluate(() => document.querySelector('ve-backend-save-button')?.count ?? 0)).toBe(0);
+  results.push({case: 'chip and link button', checked});
+});
