@@ -434,16 +434,32 @@ for (const pageId of reachPages) {
           }
           const names = await bar.evaluate((node) => [...node.querySelectorAll('.button')]
             .filter((button) => !button.hidden && button.getBoundingClientRect().width > 0).map((button) => button.getAttribute('aria-label')));
+          // The bar holds still (a shifted bar must not move from frame to frame).
+          const tops = await bar.evaluate(async (node) => {
+            const list = [];
+            for (let i = 0; i < 10; i++) {
+              await new Promise((resolve) => requestAnimationFrame(resolve));
+              list.push(Math.round(node.getBoundingClientRect().top * 10) / 10);
+            }
+            return list;
+          });
+          if (new Set(tops).size !== 1) {
+            failures.push(`${position.name} uid ${uid}: bar moves ${tops.join(',')}`);
+          }
           for (const name of names) {
             const control = bar.locator(`.button[aria-label="${name}"]`).first();
             const before = await frame.evaluate(() => scrollY);
             const top = await isTopMostAtCentre(control);
-            const clickable = top && await control.click({trial: true, timeout: 3000}).then(() => true).catch(() => false);
+            // Clickable = the real pointer at its centre hovers exactly this button
+            // (no trial click: Playwright's actionability retries scroll the page).
+            const centre = await control.evaluate((node) => { const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
+            await page.mouse.move(frameBox.x + centre.x, frameBox.y + centre.y, {steps: 2});
+            const hovered = await control.evaluate((node) => node.matches(':hover'));
             const after = await frame.evaluate(() => scrollY);
-            if (top && clickable && before === after) {
+            if (top && hovered && before === after) {
               reachable++;
             } else {
-              failures.push(`${position.name} uid ${uid} "${name}": top-most ${top}, trial click ${clickable}, scrolled ${after - before}`);
+              failures.push(`${position.name} uid ${uid} "${name}": top-most ${top}, pointer hovers it ${hovered}, scrolled ${after - before}`);
             }
           }
         }

@@ -337,6 +337,17 @@ for (const width of [1440, 1024]) {
     for (const name of names) {
       expect(await isTopMostAtCentre(button(page, 17, name)), `${name} reachable`).toBe(true);
     }
+    // Stable: the shifted bar does not move from frame to frame.
+    const tops = await page.evaluate(async () => {
+      const bar = document.querySelector('ve-content-element[uid="17"]').shadowRoot.querySelector('.action-bar');
+      const list = [];
+      for (let i = 0; i < 20; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        list.push(Math.round(bar.getBoundingClientRect().top * 10) / 10);
+      }
+      return list;
+    });
+    expect(new Set(tops).size, `bar tops over 20 frames: ${tops.join(', ')}`).toBe(1);
     const control = button(page, 17, names.at(-1));
     await control.hover();
     const state = await expectBalloon(control, names.at(-1));
