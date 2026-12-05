@@ -16,6 +16,40 @@ ve-editable-rich-text[data-ve-inline-toolbar] .ck-editor__top {
   display: none !important;
 }
 
+/* Rich text while it is edited looks as on the page: four rules take
+   CKEditor's content defaults (rte_ckeditor's editor.css, loaded in edit mode
+   only) out of the way of the site's own rich-text styles. They set nothing
+   of their own - inherit and revert-layer hand every value back to the page
+   (docs: Documentation/Usage.rst, "Rich text while editing").
+
+   1. The inline editable takes the page's type: not CKEditor's Helvetica,
+      #000 and line-height 1.5, nor the inline editable's text-align: left. */
+ve-editable-rich-text .ck.ck-content.ck-editor__editable.ck-editor__editable_inline {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+
+/* 2. and 3. CKEditor gives the first and the last block of an inline
+   editable a 12px margin (0-3-0); the site's own value comes back. */
+ve-editable-rich-text .ck.ck-editor__editable_inline > :first-child {
+  margin-top: revert-layer;
+}
+
+ve-editable-rich-text .ck.ck-editor__editable_inline > :last-child {
+  margin-bottom: revert-layer;
+}
+
+/* 4. The editing view wraps the text of a one-paragraph list item in a
+   block span; with list-style-position: inside the marker would stand on a
+   line of its own. */
+ve-editable-rich-text .ck-editor__editable li > .ck-list-bogus-paragraph {
+  display: inline;
+}
+
 /* Deliberately NOT scoped: CKEditor appends balloon panels and dropdown
    panels to <body>, outside the component, so a descendant selector would
    never match them. */
