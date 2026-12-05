@@ -472,12 +472,12 @@ export class VeFieldChooser extends LitElement {
     return html`
       <div class="popover ${this.layout === 'inspector' ? 'isDrawer' : ''} ${this.layout === 'tray' ? 'isTray' : ''} ${this.layout === 'anchored' ? 'isAnchored' : ''}" data-layout=${this.layout} style="${this.popoverStyle}" role="dialog" aria-label="${title}" tabindex="-1">
         <header class="header">
-          ${this.history.length ? html`<button type="button" class="closeButton" aria-label=${inlineLabel('back')} title=${inlineLabel('back')} @click=${() => this.#back()}>←</button>` : ''}
+          ${this.history.length ? html`<button type="button" class="closeButton" aria-label=${inlineLabel('back')} title="" data-ve-balloon @click=${() => this.#back()}>←</button>` : ''}
           <div class="heading">
             ${this.elementName !== '' ? html`<span class="elementName" title="${this.elementName}">${this.elementName}</span>` : ''}
             <h2 class="title">${title}</h2>
           </div>
-          <button type="button" class="closeButton" @click="${() => this.close({restoreFocus: true})}" title="${closeLabel}" aria-label="${closeLabel}">&times;</button>
+          <button type="button" class="closeButton" @click="${() => this.close({restoreFocus: true})}" title="" data-ve-balloon aria-label="${closeLabel}">&times;</button>
         </header>
         ${entries ? this.#renderContext() : ''}
         <p class="notice ${this.message ? '' : 'isEmpty'}" role="status">${this.message}</p>
@@ -1058,7 +1058,8 @@ export class VeFieldChooser extends LitElement {
         <button
           type="button"
           class="iconButton"
-          title="${editLabel}"
+          title=""
+          data-ve-balloon
           aria-label="${editLabel}"
           @click="${() => this.#editLink(field)}"
         >
@@ -1138,7 +1139,8 @@ export class VeFieldChooser extends LitElement {
         <button
           type="button"
           class="iconButton"
-          title="${clearLabel}"
+          title=""
+          data-ve-balloon
           aria-label="${clearLabel}"
           @click="${() => this.#stageValue(field, '')}"
         >

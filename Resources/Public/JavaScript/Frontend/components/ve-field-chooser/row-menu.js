@@ -146,7 +146,7 @@ export class VeRowMenu extends LitElement {
   render() {
     return html`
       <button type="button" class="trigger ${this.text ? 'hasText' : ''}" aria-haspopup="menu" aria-expanded="false" tabindex=${this.rovingTabIndex}
-        aria-label=${this.label || nothing} title=${this.text ? nothing : this.label}
+        aria-label=${this.label || nothing} title=${this.text ? nothing : ''} data-ve-balloon=${this.text ? nothing : ''}
         @click=${(event) => this.#onTriggerClick(event)} @keydown=${(event) => this.#onTriggerKeydown(event)}>
         ${this.icon ? unsafeHTML(this.icon) : ''}${this.text ? html`<span>${this.text}</span><span class="caret" aria-hidden="true">▾</span>` : ''}
       </button>

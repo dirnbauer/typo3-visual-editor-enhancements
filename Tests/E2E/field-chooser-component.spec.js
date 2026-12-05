@@ -616,7 +616,9 @@ test('row actions are quiet at rest and full on hover; refused controls stay foc
   const up = row(page, 3).getByRole('button', {name: 'Move up'});
   await expect(up).toHaveAttribute('aria-disabled', 'true');
   expect(await up.evaluate((node) => node.disabled)).toBe(false);
-  await expect(up).toHaveAttribute('title', 'This collection has no stored order. Use the backend form.');
+  // The reason is the second line of the text balloon (1.8.0), no native tooltip.
+  await expect(up).toHaveAttribute('data-ve-balloon-detail', 'This collection has no stored order. Use the backend form.');
+  await expect(up).toHaveAttribute('title', '');
   // One tab stop per toolbar: Tab from the title lands on the toolbar, arrows move inside it.
   await row(page, 3).getByRole('textbox').focus();
   await page.keyboard.press('Tab');
@@ -892,7 +894,7 @@ test('a cascading remove names translations, nested entries and image references
   page.on('dialog', (dialog) => { messages.push(dialog.message()); dialog.accept(); });
   const refused = row(page, 3).getByRole('button', {name: 'Remove'});
   await expect(refused).toHaveAttribute('aria-disabled', 'true');
-  await expect(refused).toHaveAttribute('title', 'This entry\'s nested entries go deeper than this site allows for a removal here. Use the backend form.');
+  await expect(refused).toHaveAttribute('data-ve-balloon-detail', 'This entry\'s nested entries go deeper than this site allows for a removal here. Use the backend form.');
   await row(page, 2).getByRole('button', {name: 'Remove'}).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(messages[0]).toBe('Remove “Pro plan”? Also removes 2 translations (Deutsch, Magyar). Also removes 4 nested entries, 1 image reference. '

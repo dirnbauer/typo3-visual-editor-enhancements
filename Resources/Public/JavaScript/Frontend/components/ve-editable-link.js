@@ -324,7 +324,9 @@ export class VeEditableLink extends LitElement {
     const label = lll('frontend.editLink') || 'Edit link';
     const title = label + (this.name ? ': ' + this.name : '');
     // Icon-only square "edit link" button floating near the element it edits;
-    // the field name lives in the tooltip / aria-label.
+    // the field name lives in the aria-label, which the text balloon shows
+    // (Frontend/icon-balloon.js); title="" keeps a title of the site's own
+    // link from showing as a second, inherited tooltip.
     return html`
       <button
         type="button"
@@ -335,7 +337,8 @@ export class VeEditableLink extends LitElement {
         @pointerenter="${this.#handlePointerEnter}"
         @pointerleave="${this.#handlePointerLeave}"
         @click="${this.#openLinkBrowser}"
-        title="${title}"
+        title=""
+        data-ve-balloon
         aria-label="${title}"
       >
         ${unsafeHTML(linkIconSvg(20, 'linkIcon'))}

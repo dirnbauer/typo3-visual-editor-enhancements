@@ -60,7 +60,7 @@ export class VeElementLibraryButton extends LitElement {
       ? (lll('frontend.library.close') || 'Close library')
       : (lll('frontend.library.open') || 'Add content from library');
     return html`
-      <button type="button" class="fab ${this.open ? 'open' : ''}" @click="${this.#toggle}" title="${label}" aria-label="${label}" aria-expanded="${this.open ? 'true' : 'false'}">
+      <button type="button" class="fab ${this.open ? 'open' : ''}" @click="${this.#toggle}" title="" data-ve-balloon aria-label="${label}" aria-expanded="${this.open ? 'true' : 'false'}">
         <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
         </svg>

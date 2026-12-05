@@ -807,7 +807,7 @@ export class VeElementLibrary extends LitElement {
             <button type="button" class="previewClose" draggable="false"
                     @click="${(event) => { event.stopPropagation(); this.#closePreview(); }}"
                     @dragstart="${(event) => { event.preventDefault(); event.stopPropagation(); }}"
-                    title="${closeLabel}" aria-label="${closeLabel}">
+                    title="" data-ve-balloon aria-label="${closeLabel}">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
               </svg>
@@ -935,7 +935,7 @@ export class VeElementLibrary extends LitElement {
             <button class="previewLoupe" type="button" draggable="false"
                     @click="${openOverlay}"
                     @dragstart="${(event) => { event.preventDefault(); event.stopPropagation(); }}"
-                    title="${zoomLabel}" aria-label="${zoomLabel}">
+                    title="" data-ve-balloon aria-label="${zoomLabel}">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
                    fill="none" stroke="currentColor" stroke-width="2.2"
                    stroke-linecap="round" stroke-linejoin="round">

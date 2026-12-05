@@ -4,6 +4,7 @@ import {viewportSize} from '@webconsulting/visual-editor-enhancements/Shared/dom
 import {railPlacement} from '@webconsulting/visual-editor-enhancements/Shared/row-actions.js';
 import {themeTokens} from '@webconsulting/visual-editor-enhancements/Shared/theme.js';
 import {installOwnLabelBar} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-labels.js';
+import {actionLabelMode} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
 
 /**
  * The on-page row toolbar ("rail") of a collection entry: a body-level
@@ -257,7 +258,8 @@ export class VeRowActions extends LitElement {
         @focusout=${(event) => this.#onFocusOut(event)}
         @keydown=${(event) => this.#onKeydown(event)}>
         ${this.items.map((item) => html`<button type="button" class="button" data-control=${item.control} tabindex=${tab}
-          aria-label=${item.label} title=${item.reason || nothing}
+          aria-label=${item.label} title=${actionLabelMode() === 'balloon' ? '' : item.reason || nothing}
+          data-ve-balloon data-ve-balloon-detail=${item.reason || nothing} aria-description=${item.reason || nothing}
           aria-disabled=${item.reason ? 'true' : nothing}
           role=${item.checked === undefined || item.checked === null ? nothing : 'switch'}
           aria-checked=${item.checked === undefined || item.checked === null ? nothing : String(item.checked)}

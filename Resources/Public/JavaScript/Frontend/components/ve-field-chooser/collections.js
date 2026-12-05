@@ -47,7 +47,7 @@ function reasons(field, child, ctx) {
 function iconButton({control, uid, label, icon, reason, endDisabled = false, onClick, extra = {}}) {
   const refused = !!reason || endDisabled;
   return html`<button type="button" class="iconButton rowAction" data-control=${control} aria-label=${label}
-    title=${reason || extra.tooltip || label} aria-disabled=${refused ? 'true' : nothing}
+    title="" data-ve-balloon data-ve-balloon-detail=${reason || extra.tooltip || nothing} aria-disabled=${refused ? 'true' : nothing}
     aria-describedby=${reason ? `reason-${uid}-${control}` : nothing}
     role=${extra.role ?? nothing} aria-checked=${extra.checked ?? nothing}
     @click=${(event) => { if (event.currentTarget.getAttribute('aria-disabled') === 'true') { return; } onClick(); }}>${icon}</button>`;

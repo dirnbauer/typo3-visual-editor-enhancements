@@ -159,7 +159,8 @@ export class VeContextChip extends LitElement {
         data-ve-enhancement="field-chooser"
         tabindex="${this.visible ? 0 : -1}"
         aria-hidden="${this.visible ? 'false' : 'true'}"
-        title="${label}"
+        title=""
+        data-ve-balloon
         aria-label="${label}"
         @pointerenter="${this.#handlePointerEnter}"
         @pointerleave="${this.#handlePointerLeave}"
