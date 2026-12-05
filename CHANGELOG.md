@@ -76,7 +76,14 @@ friendsoftypo3/visual-editor 1.12.0.
   chained down from the top edge (`scroll-padding-top` counts while one is
   there), above a fixed bottom bar, sideways out of a fixed side box; the top
   wins when nothing is free. Re-measured on scroll, resize, size changes of
-  those boxes and changes of the bar. Pure rule in `Shared/bar-occlusion.js`.
+  those boxes and changes of the bar (rescans throttled to 250 ms, so a page
+  that never stops changing is still rescanned; `pointer-events: none` boxes
+  count). Pure rule in `Shared/bar-occlusion.js`. One of the editor's own
+  "Add entry" appenders under a bar moved here steps aside while that bar is
+  shown (it covered the bar's buttons and a pointer crossing it hid the bar).
+  Measured on the lab after the reseed: every shown bar button reachable at
+  0/25/50/75/100 % and in the middle of every tall element on three Desiderio
+  pages (none before on page 1253), nothing moved on Camino.
 - Caption label mode with Visual Editor 1.12: the row is reserved as bottom
   padding; the bar's `::after` is the vendor's pointer bridge now (the row had
   vanished and captions overlapped the icons; on touch the bridge was removed).
