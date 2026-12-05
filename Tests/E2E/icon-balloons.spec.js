@@ -167,8 +167,10 @@ async function showBar(frame, uid) {
     for (let y = top + 3; y < bottom - 1; y += 12) {
       for (let x = Math.max(rect.left, 0) + 3; x < Math.min(rect.right, width) - 1; x += 24) {
         const hit = document.elementFromPoint(x, y);
-        // The element itself or its own content, not a nested content element.
-        if (hit && host.contains(hit) && hit.closest('ve-content-element') === host) {
+        // The element itself or its own content, not a nested content element, and not an
+        // editable text (its context chip would appear under the pointer and take the hover).
+        if (hit && host.contains(hit) && hit.closest('ve-content-element') === host
+          && !hit.closest('ve-editable-text, ve-editable-rich-text, ve-editable-link, [contenteditable]')) {
           return {x, y};
         }
       }
@@ -401,7 +403,9 @@ for (const pageId of reachPages) {
       let shifted = 0;
       for (const position of positions) {
         await frame.evaluate((y) => scrollTo({top: y, behavior: 'instant'}), position.y);
-        await page.waitForTimeout(150);
+        // Let the site settle: Desiderio's header changes its height for a moment after a
+        // scroll, and a pointer resting just below it would end up on the header.
+        await page.waitForTimeout(1200);
         const uids = await frame.evaluate(() => [...document.querySelectorAll('ve-content-element[table="tt_content"]')]
           .filter((node) => node.shadowRoot?.querySelector('.action-bar') && node.parentElement?.closest('ve-content-element') === null)
           .filter((node) => { const r = node.getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) > 40; })
@@ -413,7 +417,10 @@ for (const pageId of reachPages) {
             for (let y = Math.max(rect.top, 0) + 3; y < Math.min(rect.bottom, innerHeight) - 1; y += 12) {
               for (let x = Math.max(rect.left, 0) + 3; x < Math.min(rect.right, innerWidth) - 1; x += 24) {
                 const hit = document.elementFromPoint(x, y);
-                if (hit && host.contains(hit) && hit.closest('ve-content-element') === host) {
+                // Not on an editable text: its context chip would appear under the pointer
+                // after the dwell, take the hover from the element and hide its bar.
+                if (hit && host.contains(hit) && hit.closest('ve-content-element') === host
+                  && !hit.closest('ve-editable-text, ve-editable-rich-text, ve-editable-link, [contenteditable]')) {
                   return {x, y};
                 }
               }
@@ -450,6 +457,21 @@ for (const pageId of reachPages) {
             const control = bar.locator(`.button[aria-label="${name}"]`).first();
             const before = await frame.evaluate(() => scrollY);
             const top = await isTopMostAtCentre(control);
+            const hitBefore = top ? '' : await control.evaluate((node) => {
+              const r = node.getBoundingClientRect();
+              const x = r.left + r.width / 2;
+              const y = r.top + r.height / 2;
+              const path = [];
+              let found = document.elementFromPoint(x, y);
+              while (found) {
+                path.push(`${found.localName}.${[...(found.classList ?? [])].slice(0, 2).join('.')}`);
+                const inner = found.shadowRoot?.elementFromPoint(x, y);
+                if (!inner || inner === found) { break; }
+                found = inner;
+              }
+              const bar = node.closest('.action-bar');
+              return `${path.join(' > ')} at ${Math.round(x)},${Math.round(y)}, bar ${bar.className} translate '${bar.style.translate}'`;
+            });
             // Clickable = the real pointer at its centre hovers exactly this button
             // (no trial click: Playwright's actionability retries scroll the page).
             const centre = await control.evaluate((node) => { const r = node.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; });
@@ -459,7 +481,26 @@ for (const pageId of reachPages) {
             if (top && hovered && before === after) {
               reachable++;
             } else {
-              failures.push(`${position.name} uid ${uid} "${name}": top-most ${top}, pointer hovers it ${hovered}, scrolled ${after - before}`);
+              const hit = await control.evaluate((node) => {
+                const r = node.getBoundingClientRect();
+                const x = r.left + r.width / 2;
+                const y = r.top + r.height / 2;
+                let found = document.elementFromPoint(x, y);
+                const path = [];
+                while (found) {
+                  path.push(`${found.localName}${found.getAttribute?.('uid') ? `[uid=${found.getAttribute('uid')}]` : ''}.${[...(found.classList ?? [])].slice(0, 2).join('.')}`);
+                  const inner = found.shadowRoot?.elementFromPoint(x, y);
+                  if (!inner || inner === found) { break; }
+                  found = inner;
+                }
+                const bar = node.closest('.action-bar');
+                const host = node.getRootNode().host;
+                const placement = window.veActionBarPlacement;
+                const occluders = placement?.occludersFor(host) ?? null;
+                const candidates = placement?.candidates.map((candidate) => `${candidate.localName}.${[...candidate.classList].slice(0, 2).join('.')}:${getComputedStyle(candidate).position}`).slice(0, 6);
+                return `${path.join(' > ')} at ${Math.round(x)},${Math.round(y)}; bar ${bar.className} translate '${bar.style.translate}' top ${Math.round(bar.getBoundingClientRect().top)}; occluders ${JSON.stringify(occluders?.map((o) => [o.left, o.top, o.right, o.bottom].map(Math.round)))}; candidates ${JSON.stringify(candidates)}`;
+              });
+              failures.push(`${position.name} uid ${uid} "${name}": top-most ${top}${hitBefore ? ` (hit ${hitBefore})` : ''}, pointer hovers it ${hovered}, scrolled ${after - before}, after the move: ${hit}`);
             }
           }
         }

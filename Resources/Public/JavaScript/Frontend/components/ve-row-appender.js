@@ -187,6 +187,11 @@ export class VeRowAppender extends LitElement {
 
     .layer { display: contents; }
 
+    /* A shown action bar lies over this button (Frontend/action-bar-placement.js
+       moved the bar below a site header): the bar wins, the button steps aside
+       until the bar is gone. */
+    .appender[data-ve-under-bar] { visibility: hidden; }
+
     /* A dashed ghost in the editor's theme: at rest its surface is 60 %
        strong (a slight blur keeps the page behind it from showing through
        the words), the text always full strength; on its own hover or focus

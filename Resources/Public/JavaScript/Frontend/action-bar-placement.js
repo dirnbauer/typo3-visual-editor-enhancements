@@ -126,7 +126,9 @@ class ActionBarPlacement {
         continue;
       }
       const style = getComputedStyle(node);
-      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0 || style.pointerEvents === 'none') {
+      // pointer-events: none still covers: a header whose outer sticky box lets
+      // the pointer through while its inner bar takes it (Desiderio, scrolled).
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) {
         continue;
       }
       const rect = node.getBoundingClientRect();
@@ -142,6 +144,7 @@ class ActionBarPlacement {
     const viewport = {width: root.clientWidth, height: root.clientHeight};
     const paddingTop = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
     const active = new Set();
+    const shownBoxes = [];
     for (const host of this.doc.querySelectorAll('ve-content-element')) {
       const bar = host.shadowRoot?.querySelector('.action-bar');
       if (!bar) {
@@ -158,10 +161,41 @@ class ActionBarPlacement {
       const natural = {left: rect.left - tx, top: rect.top - ty, right: rect.right - tx, bottom: rect.bottom - ty};
       const {dx, dy} = barShift(natural, this.occludersFor(host), viewport, paddingTop);
       this.apply(bar, dx, dy);
+      if (dx !== 0 || dy !== 0) {
+        // Only a bar this module moved claims its new place from the editor's
+        // own appenders; where the Visual Editor itself puts a bar, 1.7's
+        // arrangement stays (an appender just outside an element's top edge).
+        shownBoxes.push({left: natural.left + dx, top: natural.top + dy, right: natural.right + dx, bottom: natural.bottom + dy});
+      }
     }
     for (const bar of [...this.shifted]) {
       if (!active.has(bar)) {
         this.apply(bar, 0, 0);
+      }
+    }
+    this.clearOwnChrome(shownBoxes);
+  }
+
+  /**
+   * The editor's own floating "Add entry" buttons (ve-row-appender, above the
+   * page at z-index 100000) step aside where a bar moved here lies over them: the
+   * bar must stay usable, and a pointer crossing such a button on its way to
+   * the bar would leave the element and hide the bar.
+   * @param {Array<{left: number, top: number, right: number, bottom: number}>} boxes
+   */
+  clearOwnChrome(boxes) {
+    for (const layer of this.doc.querySelectorAll('ve-row-appender')) {
+      // The appender places itself in its own scroll handler: follow its moves.
+      if (layer.shadowRoot && !this.observed.has(layer)) {
+        this.observed.add(layer);
+        this.barObserver.observe(layer.shadowRoot, {subtree: true, childList: true, attributes: true, attributeFilter: ['style']});
+      }
+      for (const button of layer.shadowRoot?.querySelectorAll('.appender') ?? []) {
+        const rect = button.getBoundingClientRect();
+        const covered = rect.width > 0 && boxes.some((box) => box.left < rect.right && rect.left < box.right && box.top < rect.bottom && rect.top < box.bottom);
+        if (covered !== button.hasAttribute('data-ve-under-bar')) {
+          button.toggleAttribute('data-ve-under-bar', covered);
+        }
       }
     }
   }
@@ -197,6 +231,8 @@ export function installActionBarPlacement(doc = document) {
     placement = new ActionBarPlacement(doc);
     placement.install();
     installed.set(doc, placement);
+    // For diagnosis in the browser's console and the specs.
+    Object.defineProperty(doc.defaultView, 'veActionBarPlacement', {value: placement, configurable: true});
   }
   return placement;
 }
