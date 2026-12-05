@@ -19,7 +19,7 @@ import {barShift} from '@webconsulting/visual-editor-enhancements/Shared/bar-occ
  * chrome), plus its absolutely or fixed positioned descendants (a mega menu
  * hanging below a header). Rects are read live on every placement, so a
  * header that shrinks, grows or hides on scroll is followed; the candidate
- * list is rebuilt when the page's DOM changes (debounced) and on resize.
+ * list is rebuilt when the page's DOM changes (throttled to 250 ms) and on resize.
  *
  * Placement runs in one animation frame after scroll (any scroller), resize,
  * a size change of a candidate (ResizeObserver) and a class or style change
@@ -55,9 +55,10 @@ class ActionBarPlacement {
     view?.addEventListener('resize', () => { this.rescan(); this.schedule(); }, {passive: true});
     new MutationObserver((records) => {
       // The editor's own chrome changes all the time; only the page's DOM matters.
-      if (records.some((record) => record.target instanceof Element && !CHROME(record.target))) {
-        clearTimeout(this.scanTimer);
-        this.scanTimer = setTimeout(() => { this.rescan(); this.schedule(); }, 250);
+      // Throttled, not debounced: a page that never stops changing (sliders,
+      // counters, a shrinking header) must still be rescanned.
+      if (this.scanTimer === 0 && records.some((record) => record.target instanceof Element && !CHROME(record.target))) {
+        this.scanTimer = setTimeout(() => { this.scanTimer = 0; this.rescan(); this.schedule(); }, 250);
       }
     }).observe(this.doc.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open']});
     this.rescan();
