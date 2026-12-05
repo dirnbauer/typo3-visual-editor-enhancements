@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {expect, test} from '@playwright/test';
 import {actionBarHarness, collectionField, element, entry, screenshotDir} from './support/action-bar-harness.js';
+import {assertPlacement, expectBalloon} from './support/balloons.js';
 
 /**
  * The on-page row layer (VEE 1.7, plan 2.4 "1.7 on-page layer"): the row
@@ -458,4 +459,22 @@ test('appender: never covers the element\'s other content (a table body below it
   // The body row's text stays clickable: the top hit at its centre is the page, not an add button.
   const cellBox = await page.locator('[data-ve-item="items:51"] td').first().boundingBox();
   expect(await page.evaluate(({x, y}) => document.elementFromPoint(x, y)?.closest('ve-row-appender') === null, {x: cellBox.x + 20, y: cellBox.y + cellBox.height / 2})).toBe(true);
+});
+
+test('balloon mode: the row toolbar\'s buttons name themselves in the text balloon, a refusal as its second line', async ({page}) => {
+  await rowsPage(page, {mode: 'balloon'});
+  await cardOf(page, 2).hover();
+  await expect(page.getByRole('toolbar', {name: 'Entry 1: Add a card'})).toBeVisible();
+  const down = railButton(page, 'Move down');
+  await down.hover();
+  const state = await expectBalloon(down, 'Move down');
+  assertPlacement(state, 'row toolbar Move down');
+  const up = railButton(page, 'Move up');
+  await expect(up).toHaveAttribute('title', '');
+  await expect(up).toHaveAttribute('aria-description', 'This is the first entry.');
+  await up.hover();
+  const refused = await expectBalloon(up, 'Move up');
+  expect(refused.detail).toBe('This is the first entry.');
+  // No text in the toolbar itself in balloon mode.
+  expect(await down.evaluate((button) => getComputedStyle(button, '::after').content)).toMatch(/^(none|normal)$/);
 });

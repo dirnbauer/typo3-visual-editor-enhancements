@@ -1,4 +1,4 @@
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {expect, test} from '@playwright/test';
 import {openEditFrame} from './support/backend.js';
@@ -33,11 +33,14 @@ const resultsFile = process.env.VEE_BALLOON_RESULTS ?? '';
 const scheme = process.env.VEE_BALLOON_SCHEME ?? '';
 
 /** @type {object[]} */
-const results = [];
+let results = [];
 
-test.afterAll(async () => {
-  if (resultsFile !== '') {
-    await writeFile(resultsFile, JSON.stringify(results, null, 2));
+/** Merged into the file after every test: a worker restart after a failure must not lose earlier results. */
+test.afterEach(async () => {
+  if (resultsFile !== '' && results.length > 0) {
+    const previous = JSON.parse(await readFile(resultsFile, 'utf8').catch(() => '[]'));
+    await writeFile(resultsFile, JSON.stringify([...previous, ...results], null, 2));
+    results = [];
   }
 });
 
@@ -91,6 +94,8 @@ function pickCases(frame) {
     add('clipped', all.find(clipped));
     add('small', [...all].filter((node) => doc(node).area > 400).sort((a, b) => doc(a).area - doc(b).area)[0]);
     add('scrolled', byTop[Math.floor(byTop.length / 2)]);
+    // The tallest element scrolled 5px past the frame's top: the vendor pins its bar inside, at the very top.
+    add('top-edge', [...all].sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0]);
     return pick;
   });
 }
@@ -103,6 +108,8 @@ async function place(frame, item) {
       scrollTo(0, 0);
     } else if (name === 'bottom') {
       scrollTo(0, document.documentElement.scrollHeight);
+    } else if (name === 'top-edge') {
+      scrollBy(0, node.getBoundingClientRect().top + 5);
     } else {
       node.scrollIntoView({block: 'center'});
     }
@@ -187,6 +194,9 @@ for (const pageId of pages) {
         const name = await fab.getAttribute('aria-label');
         const state = await checkControl(page, fab, {text: name, label: `FAB page ${pageId} @${width}`, away, doc: frame.locator('html')});
         checked.push({control: 'library button', name, side: state.side});
+        await fab.hover();
+        await expectBalloon(fab, name);
+        await page.screenshot({path: join(shots, `lab-${pageId}-${width}-library-button${scheme ? `-${scheme}` : ''}.png`)});
         // The library panel: the zoom (loupe) button of the first preview.
         await fab.click();
         const loupe = frame.locator('ve-element-library .previewLoupe').first();
@@ -195,7 +205,7 @@ for (const pageId of pages) {
           const loupeName = await loupe.getAttribute('aria-label');
           const loupeState = await checkControl(page, loupe, {text: loupeName, label: `loupe page ${pageId} @${width}`, away, focus: false, doc: frame.locator('html')});
           checked.push({control: 'preview zoom', name: loupeName, side: loupeState.side});
-          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-library-loupe.png`)});
+          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-library-loupe${scheme ? `-${scheme}` : ''}.png`)});
         }
         await page.keyboard.press('Escape');
         if (await frame.locator('ve-element-library-button .fab.open').count() > 0) {
@@ -215,7 +225,7 @@ for (const pageId of pages) {
         const name = await close.getAttribute('aria-label');
         await close.hover();
         await expectBalloon(close, name);
-        await page.screenshot({path: join(shots, `lab-${pageId}-${width}-field-settings-close.png`)});
+        await page.screenshot({path: join(shots, `lab-${pageId}-${width}-field-settings-close${scheme ? `-${scheme}` : ''}.png`)});
         // Escape closes the panel and its balloon.
         const state = await checkControl(page, close, {text: name, label: `field settings close page ${pageId} @${width}`, away, focus: false, doc: frame.locator('html')});
         checked.push({control: 'field settings close', name, side: state.side});
@@ -224,20 +234,25 @@ for (const pageId of pages) {
         }
       }
 
-      // The context chip on an editable output (needs User settings > context buttons).
-      const editable = frame.locator('ve-content-element [contenteditable]').first();
-      if (await editable.count() > 0) {
+      // The context chip on an editable output: only outputs with related settings fields show it.
+      const editables = frame.locator('ve-content-element [contenteditable]');
+      const chip = frame.locator('ve-context-chip .chip');
+      let shown = false;
+      for (let i = 0; i < Math.min(await editables.count(), 15) && !shown; i++) {
+        const editable = editables.nth(i);
         await editable.scrollIntoViewIfNeeded();
-        await editable.hover();
-        const chip = frame.locator('ve-context-chip .chip');
-        const shown = await frame.waitForFunction(() => document.querySelector('ve-context-chip')?.hasAttribute('visible'), undefined, {timeout: 4000})
+        await editable.hover({force: true});
+        shown = await frame.waitForFunction(() => document.querySelector('ve-context-chip')?.hasAttribute('visible'), undefined, {timeout: 1500})
           .then(() => true).catch(() => false);
+      }
+      {
         if (shown) {
           const name = await chip.getAttribute('aria-label');
           await chip.hover();
           const state = await expectBalloon(chip, name);
           expect(state.inside && state.topmost && !state.overlapsControl, `chip ${JSON.stringify(state)}`).toBe(true);
           checked.push({control: 'context chip', name, side: state.side});
+          await page.screenshot({path: join(shots, `lab-${pageId}-${width}-context-chip${scheme ? `-${scheme}` : ''}.png`)});
         }
       }
       results.push({page: pageId, width, case: 'other controls', checked});
