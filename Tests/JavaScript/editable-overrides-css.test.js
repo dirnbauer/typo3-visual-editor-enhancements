@@ -30,12 +30,12 @@ describe('editable-overrides.css rich-text rules', () => {
     });
   });
 
-  it('2. the first block gets the site\'s margin-top back', () => {
-    assert.deepEqual(rule('ve-editable-rich-text .ck.ck-editor__editable_inline > :first-child'), {'margin-top': 'revert-layer'});
+  it('2. the first block sits flush with the editable\'s top, not 12px below', () => {
+    assert.deepEqual(rule('ve-editable-rich-text .ck.ck-editor__editable_inline > :first-child'), {'margin-top': '0'});
   });
 
-  it('3. the last block gets the site\'s margin-bottom back', () => {
-    assert.deepEqual(rule('ve-editable-rich-text .ck.ck-editor__editable_inline > :last-child'), {'margin-bottom': 'revert-layer'});
+  it('3. the last block sits flush with the editable\'s bottom', () => {
+    assert.deepEqual(rule('ve-editable-rich-text .ck.ck-editor__editable_inline > :last-child'), {'margin-bottom': '0'});
   });
 
   it('4. a list item\'s paragraph stays on the marker\'s line', () => {

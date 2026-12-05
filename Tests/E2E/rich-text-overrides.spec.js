@@ -1,4 +1,4 @@
-import {writeFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 import {openEditFrame} from './support/backend.js';
 
@@ -13,22 +13,25 @@ import {openEditFrame} from './support/backend.js';
  * classes and its first words), at the same viewport width. Elements are
  * paired in document order after unwrapping CKEditor's list paragraphs.
  *
- * VEE_RTE_PARITY_PAGES    comma list of page ids (default 1253,1065,99)
+ * VEE_RTE_PARITY_PAGES    comma list of page ids (default 1253,664,99: the lab's rich-text combinations
+ *                         and a content-type catalogue page of the Desiderio site, and a Camino page)
  * VEE_RTE_PARITY_RESULTS  where the JSON of the measurements goes (optional)
  */
 
-const pages = (process.env.VEE_RTE_PARITY_PAGES ?? '1253,1065,99').split(',').map(Number).filter(Boolean);
+const pages = (process.env.VEE_RTE_PARITY_PAGES ?? '1253,664,99').split(',').map(Number).filter(Boolean);
 const resultsFile = process.env.VEE_RTE_PARITY_RESULTS ?? '';
-const results = [];
+
+/** Appends one measurement; a worker restart after a failure must not lose the earlier ones. */
+async function record(entry) {
+  if (resultsFile === '') {
+    return;
+  }
+  const previous = JSON.parse(await readFile(resultsFile, 'utf8').catch(() => '[]'));
+  await writeFile(resultsFile, JSON.stringify([...previous.filter((item) => item.page !== entry.page), entry], null, 2));
+}
 
 /** The properties the four rules are about; others (quotes, code, tables) stay theme work. */
 const PROPS = ['fontFamily', 'fontSize', 'lineHeight', 'color', 'letterSpacing', 'textAlign'];
-
-test.afterAll(async () => {
-  if (resultsFile !== '') {
-    await writeFile(resultsFile, JSON.stringify(results, null, 2));
-  }
-});
 
 /** Runs in a page: measures one rich-text root. */
 function measureIn({root: rootSelector, wrapper, snippet, props}) {
@@ -48,7 +51,11 @@ function measureIn({root: rootSelector, wrapper, snippet, props}) {
     for (const child of parent.children) {
       if (skip(child)) continue;
       if (unwrap(child)) { walk(child); continue; }
-      elements.push(child);
+      // Blocks only: CKEditor's editing view may nest inline elements in
+      // another order than the saved HTML (<strong><em> for <em><strong>).
+      if (getComputedStyle(child).display !== 'inline') {
+        elements.push(child);
+      }
       walk(child);
     }
   };
@@ -67,6 +74,7 @@ function measureIn({root: rootSelector, wrapper, snippet, props}) {
   return {
     root: style(root),
     elements: elements.map((element) => ({tag: tag(element), ...style(element)})),
+    blocks: blocks.length,
     firstMarginTop: blocks[0] ? getComputedStyle(blocks[0]).marginTop : null,
     lastMarginBottom: blocks.at(-1) ? getComputedStyle(blocks.at(-1)).marginBottom : null,
     listLines: [...root.querySelectorAll('li')].slice(0, 12).map(lines),
@@ -164,7 +172,7 @@ for (const pageId of pages) {
 
     const after = differences(onPage, withRules);
     const before = differences(onPage, withoutRules);
-    results.push({page: pageId, url: publishedUrl, wrapper: target.wrapper, snippet: target.snippet, frameWidth: target.frameWidth,
+    await record({page: pageId, url: publishedUrl, wrapper: target.wrapper, snippet: target.snippet, frameWidth: target.frameWidth,
       elements: onPage.elements.length, withoutRules: before, withRules: after});
     test.info().annotations.push({type: 'differences', description: `without the rules ${before.length}, with them ${after.length}`});
     expect(after.length, `with the rules: ${after.join('; ')}`).toBeLessThanOrEqual(before.length);

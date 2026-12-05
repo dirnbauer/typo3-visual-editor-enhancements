@@ -18,15 +18,15 @@ import {checkControl, expectBalloon} from './support/balloons.js';
  * settings panel's close button and the context chip, where the page offers
  * them. Nothing is saved: Escape, pointer moves and the close buttons only.
  *
- * VEE_BALLOON_PAGES   comma list of page ids (default 505,1253,1065 - the lab's
- *                     start page, /content-types/rte-combinations and an element
- *                     library page with many small elements)
+ * VEE_BALLOON_PAGES   comma list of page ids (default 505,1253,666 - the lab's
+ *                     start page, /content-types/rte-combinations and
+ *                     /content-types/data-dashboards with 33 small elements)
  * VEE_BALLOON_WIDTHS  module widths in px (default 1440,1024)
  * VEE_BALLOON_SHOTS   screenshot folder (default var/screenshots/balloons)
  * VEE_BALLOON_RESULTS where the JSON of every measured case goes (optional)
  */
 
-const pages = (process.env.VEE_BALLOON_PAGES ?? '505,1253,1065').split(',').map(Number).filter(Boolean);
+const pages = (process.env.VEE_BALLOON_PAGES ?? '505,1253,666').split(',').map(Number).filter(Boolean);
 const widths = (process.env.VEE_BALLOON_WIDTHS ?? '1440,1024').split(',').map(Number).filter(Boolean);
 const shots = process.env.VEE_BALLOON_SHOTS ?? join(process.cwd(), 'var/screenshots/balloons');
 const resultsFile = process.env.VEE_BALLOON_RESULTS ?? '';

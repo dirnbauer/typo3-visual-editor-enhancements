@@ -18,9 +18,8 @@ ve-editable-rich-text[data-ve-inline-toolbar] .ck-editor__top {
 
 /* Rich text while it is edited looks as on the page: four rules take
    CKEditor's content defaults (rte_ckeditor's editor.css, loaded in edit mode
-   only) out of the way of the site's own rich-text styles. They set nothing
-   of their own - inherit and revert-layer hand every value back to the page
-   (docs: Documentation/Usage.rst, "Rich text while editing").
+   only) out of the way of the site's own rich-text styles (docs:
+   Documentation/Usage.rst, "Rich text while editing").
 
    1. The inline editable takes the page's type: not CKEditor's Helvetica,
       #000 and line-height 1.5, nor the inline editable's text-align: left. */
@@ -34,13 +33,18 @@ ve-editable-rich-text .ck.ck-content.ck-editor__editable.ck-editor__editable_inl
 }
 
 /* 2. and 3. CKEditor gives the first and the last block of an inline
-   editable a 12px margin (0-3-0); the site's own value comes back. */
+   editable a 12px margin (0-3-0). On the page those edges sit flush with the
+   rich-text wrapper (Desiderio's flow rules, Camino's :first-child and
+   :last-child custom properties, Bootstrap's p margin-top). Not revert-layer:
+   in an unlayered theme that also reverts the theme's own edge rules and
+   leaves the user-agent's 1em (measured on Camino: 18px in the editor, 0 on
+   the page). */
 ve-editable-rich-text .ck.ck-editor__editable_inline > :first-child {
-  margin-top: revert-layer;
+  margin-top: 0;
 }
 
 ve-editable-rich-text .ck.ck-editor__editable_inline > :last-child {
-  margin-bottom: revert-layer;
+  margin-bottom: 0;
 }
 
 /* 4. The editing view wraps the text of a one-paragraph list item in a
