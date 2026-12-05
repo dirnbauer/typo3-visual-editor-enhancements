@@ -6,6 +6,82 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] — not released yet (prepared 2026-12-05)
+
+Text balloons on every icon-only button, and rich text that keeps the page's
+type while CKEditor edits it. Tested with TYPO3 14.3.12 and
+friendsoftypo3/visual-editor 1.12.0.
+
+### Behaviour changes
+
+| Change | Before (1.7.x) | 1.8.0 | Restore |
+|---|---|---|---|
+| Action-bar labels default | `tx_visualeditor_actionLabels = caption` (the name in a reserved row below the icons) | `balloon`: the name in a text balloon above (or below) the pointed or focused icon; the bar keeps its icons and its size | User TSconfig `setup.override.tx_visualeditor_actionLabels = caption`. A user who saved the User settings since 1.6 has `caption` stored and keeps it until they choose `balloon` (or an override sets it) |
+| `icons` | icons with native tooltips | read as `balloon` (the balloon replaces the native tooltip); no longer offered in User settings | none |
+| Native `title` tooltips on icon-only buttons | the browser's delayed tooltip, also next to the caption | removed (emptied on the Visual Editor's own bar buttons in `balloon` mode), so two tooltips never show together; a refused button's reason moves to the balloon's second line and to `aria-description` | `caption`, `inline` and `stacked` keep the reason as `title` on refused bar buttons |
+| Rich text while editing | CKEditor's Helvetica, `#000`, `text-align: left`, 12px edge margins, list text on its own line under an inside marker | the page's font, size, line height, colour, letter spacing, alignment and wrapping; first and last block flush; marker on its text's line | remove the four rules from `editable-overrides.css` in a sitepackage override (not recommended) |
+
+### Added
+
+- Text balloons (`Frontend/icon-balloon.js`, placement in
+  `Shared/balloon-placement.js`): a control opts in with `data-ve-balloon`
+  (empty = its `aria-label`) and optionally `data-ve-balloon-detail`. One
+  `popover="manual"` element per edit frame in the top layer, so no
+  `overflow: hidden`, transform, stacking context or sticky header of the
+  site can clip or cover it; placed above, below when there is no room above,
+  shifted to stay 4px inside the frame's viewport, never over its control.
+  Shown at once on pointer hover and keyboard focus (`:focus-visible`), after
+  a 500 ms long press on touch; gone on pointer leave, blur, Escape (also
+  pressed in the backend documents around the frame), scroll, wheel, resize
+  and use. `aria-hidden`, never focusable, `pointer-events: none`; its own
+  surface (`#1f1f1f`/`#fff` light, `#f4f4f5`/`#18181b` dark, ≥ 15:1), ring
+  and shadow; no fade with reduced motion; forced-colors aware.
+- Balloons on: the action bar in `balloon` mode (the Visual Editor's Edit,
+  Show/Hide, Delete, Add and our Library, Settings, Entries, Add entry), the
+  library button, the library preview's Enlarge and Close, the context chip,
+  the link button, the field settings' Back, Close, Edit link and Remove
+  color, the entries panel's row buttons and More actions menu, and the
+  on-page row toolbar in `balloon` mode.
+- User setting value `balloon` (`ActionLabelMode::Balloon`), labels in
+  English and German.
+
+### Fixed
+
+- Rich text in the Visual Editor takes the page's type: four rules in
+  `Resources/Public/Css/editable-overrides.css`, scoped to
+  `ve-editable-rich-text`, take CKEditor's content defaults out of the way
+  (from the lab's rich-text parity work). The edge margins are `0`, not
+  `revert-layer`: in an unlayered theme `revert-layer` also discards the
+  theme's own `:first-child`/`:last-child` rules (measured on Camino: 18px in
+  the editor against 0 on the page). Measured on the lab: Camino 7
+  differences to the published page before, 0 after; Desiderio pages
+  unchanged (they carry their own equivalents, now redundant but harmless).
+
+### Tests
+
+- Node: `balloon-placement.test.js` (every edge, a control partly off
+  screen, too little room on both sides, a 37×29 grid of positions never
+  overlapping), `editable-overrides-css.test.js` (each rule; fails when one
+  is missing), updated label-mode and config tests.
+- Component (Chromium, no backend): `icon-balloons-component.spec.js` - the
+  top, bottom, left and right edge, a nested element, an element inside
+  `overflow: hidden` + `transform` + `isolation`, one under a sticky header,
+  at 1024 and 1440 px: shown, inside the viewport, top-most at its centre
+  (`elementFromPoint`), not over its control, right text, gone after Escape
+  and pointer leave, keyboard focus; German; scroll and use; one at a time;
+  the field settings' close button above its panel; the refusal line; label
+  modes; contrast in light and dark; reduced motion; touch long press;
+  screenshots. `rich-text-overrides-component.spec.js` with rte_ckeditor's
+  real `editor.css`: layered, Camino-like and plain themes, and each rule on
+  its own.
+- Lab specs (enhancements project): `icon-balloons.spec.js` (every action-bar
+  button of the placement cases picked on real pages, the library button,
+  preview zoom, field settings close, context chip) and
+  `rich-text-overrides.spec.js` (editor against the published page, rules on
+  and off).
+- The component harness maps Core 14.3.12's `@typo3/backend/utility/` and
+  `@typo3/backend/severity.js`; without them no component spec booted.
+
 ## [1.7.0] — 2026-11-08
 
 Entries on the page, Duplicate, Undo removal, a bounded delete cascade and

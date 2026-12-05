@@ -14,7 +14,7 @@ Visual Editor Enhancements
     webconsulting/visual-editor-enhancements
 
 :Version:
-    1.7.0
+    1.8.0
 
 :Language:
     en

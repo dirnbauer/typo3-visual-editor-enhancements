@@ -14,7 +14,9 @@ published version at release time; the test suites run against it. 1.6.0,
 1.6.1 and 1.7.0 are tested against **1.10.4**, the newest published version on 7
 November 2026 (component specs and the lab's regular-runtime suite); the
 selectors the action-bar labels rely on are audited in
-:ref:`compatibility-action-bar-labels`.
+:ref:`compatibility-action-bar-labels`. 1.8.0 is tested against **1.12.0**
+with TYPO3 14.3.12 (5 December 2026: component specs and the balloon and
+rich-text specs on the lab's pages).
 
 1.10.3 changes one file, :file:`Classes/Middleware/EditModeMiddleware.php`:
 edit mode keeps the preview simulator's decision about hidden pages and
@@ -228,6 +230,13 @@ The labels (:ref:`usage-action-bar-labels`) patch nothing. Audited against
     ``data-ve-labels-pinned`` on the bar. No vendor click handler is
     intercepted, and the labels have ``pointer-events: none``, so the whole
     bar stays the vendor's drag handle.
+*   Since 1.8.0 every button of the bar also carries ``data-ve-balloon``
+    (the text balloon, :ref:`usage-text-balloons`, shows in the ``balloon``
+    mode only), and in that mode the buttons' ``title`` is set to an empty
+    string on every pass - the vendor binds ``title`` to the same label as
+    ``aria-label``, and Lit writes it again only when the label changes.
+    The balloon itself is one body-level element of ours in the frame
+    document's top layer; nothing is added to the bar.
 *   Should a later Visual Editor render labels of its own (a ``.label``
     element in the bar, or ``veInfo.actionBarLabels``), only the label rules
     are skipped. The base rules are still adopted (one sheet of ours per
@@ -260,7 +269,12 @@ Version support
         -   PHP
         -   Visual Editor
 
-    *   -   1.5.x - 1.6.x
+    *   -   1.8.x
+        -   14.3.7+ (tested: 14.3.12)
+        -   8.4, 8.5
+        -   1.10.2+ (tested: 1.12.0)
+
+    *   -   1.5.x - 1.7.x
         -   14.3.7+
         -   8.4, 8.5
         -   1.10.2+ (audited: 1.10.4)
