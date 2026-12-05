@@ -45,10 +45,29 @@ export const translate = (key, fallback) => globalThis.window?.TYPO3?.lang?.[key
 export class ViewportTracker {
   #onChange;
   #active = false;
+  #trailing = 0;
 
-  /** @param {() => void} onChange */
+  /**
+   * The callback runs at once and once more two frames later: the anchor may
+   * move in other scroll handlers too (the Visual Editor pins its action bar
+   * to the viewport's top, Frontend/action-bar-placement.js moves it below a
+   * sticky header in a frame of its own).
+   * @param {() => void} onChange
+   */
   constructor(onChange) {
-    this.#onChange = onChange;
+    this.#onChange = () => {
+      onChange();
+      if (this.#trailing === 0) {
+        this.#trailing = requestAnimationFrame(() => {
+          this.#trailing = requestAnimationFrame(() => {
+            this.#trailing = 0;
+            if (this.#active) {
+              onChange();
+            }
+          });
+        });
+      }
+    };
   }
 
   start() {
