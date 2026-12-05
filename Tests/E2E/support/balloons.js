@@ -123,10 +123,10 @@ export async function checkControl(page, control, {text, label, away, hover = ()
     // A key press in the control's own document first: script focus is then
     // "keyboard" focus (:focus-visible). In the backend the key would land in
     // the module shell otherwise, so focus once, press, blur, focus again.
-    await control.focus();
+    // preventScroll: a focus must not scroll the case (top edge) out of its place.
+    await control.evaluate((node) => node.focus({preventScroll: true}));
     await page.keyboard.press('Shift');
-    await control.evaluate((node) => node.blur());
-    await control.focus();
+    await control.evaluate((node) => { node.blur(); node.focus({preventScroll: true}); });
     const focused = await expectBalloon(control, text);
     assertPlacement(focused, `${label} (focus)`);
     await page.keyboard.press('Escape');

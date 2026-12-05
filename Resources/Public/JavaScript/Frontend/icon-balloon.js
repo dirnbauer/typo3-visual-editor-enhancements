@@ -152,6 +152,8 @@ class IconBalloon {
     this.source = null;
     /** @type {Element|null} a control whose balloon was dismissed (Escape, use) until the pointer or focus leaves it */
     this.dismissed = null;
+    /** @type {'pointer'|'focus'|'touch'|null} how the dismissed balloon had been shown: a keyboard dismissal does not hold off the pointer */
+    this.dismissedSource = null;
     this.frame = 0;
     this.lastRect = '';
     this.press = null;
@@ -178,6 +180,7 @@ class IconBalloon {
     const onEscape = (event) => {
       if (event.key === 'Escape' && this.control !== null) {
         this.dismissed = this.control;
+        this.dismissedSource = this.source;
         this.hide();
       }
     };
@@ -191,6 +194,7 @@ class IconBalloon {
       const control = this.#controlFrom(event);
       if (control !== null && control === this.control) {
         this.dismissed = control;
+        this.dismissedSource = 'pointer';
         this.hide();
       }
     }, capture);
@@ -267,7 +271,7 @@ class IconBalloon {
       }
       return;
     }
-    if (control === this.dismissed) {
+    if (control === this.dismissed && this.dismissedSource !== 'focus') {
       return;
     }
     this.dismissed = null;
@@ -306,6 +310,7 @@ class IconBalloon {
     if (event.pointerType !== 'touch') {
       if (control !== null) {
         this.dismissed = control;
+        this.dismissedSource = 'pointer';
       }
       this.hide();
       return;

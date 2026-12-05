@@ -297,3 +297,24 @@ for (const scheme of ['light', 'dark']) {
     }
   });
 }
+
+test('Escape on a keyboard balloon does not hold off a later hover of the same button; Escape after a hover does', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await harness(page);
+  await showBar(page, 17);
+  const settings = button(page, 17, 'Settings');
+  await settings.focus();
+  await page.keyboard.press('Shift');
+  await settings.evaluate((node) => node.blur());
+  await settings.focus();
+  await expectBalloon(settings, 'Settings');
+  await page.keyboard.press('Escape');
+  await expectNoBalloonFor(settings, 'Settings');
+  await settings.hover();
+  await expectBalloon(settings, 'Settings');
+  await page.keyboard.press('Escape');
+  await expectNoBalloonFor(settings, 'Settings');
+  await settings.hover({position: {x: 3, y: 3}});
+  await page.waitForTimeout(250);
+  expect((await balloonState(settings)).shown, 'a pointer dismissal holds until the pointer leaves').toBe(false);
+});

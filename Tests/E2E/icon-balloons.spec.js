@@ -117,10 +117,36 @@ async function place(frame, item) {
   await frame.waitForTimeout(150);
 }
 
+/**
+ * Moves the mouse onto a locator's box without scrolling (Playwright's hover()
+ * scrolls its target into view, which would undo the top-edge placement).
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Locator} locator
+ * @param {{x: number, y: number}|null} at offset inside the box, default the centre
+ */
+async function pointAt(page, locator, at = null) {
+  const box = await locator.boundingBox();
+  if (box === null) {
+    await locator.hover({force: true});
+    return;
+  }
+  await page.mouse.move(box.x + (at?.x ?? box.width / 2), box.y + (at?.y ?? box.height / 2), {steps: 2});
+}
+
 /** Puts the pointer on the element so the vendor shows its bar (a corner, never a nested element). */
 async function showBar(frame, uid) {
   const host = frame.locator(`ve-content-element[table="tt_content"][uid="${uid}"]`).first();
-  await host.hover({position: {x: 3, y: 3}, force: true});
+  const page = frame.page();
+  const box = await host.boundingBox();
+  const viewport = await frame.evaluate(() => document.documentElement.clientHeight);
+  const frameBox = await (await frame.frameElement()).boundingBox();
+  // A point of the element inside the frame's viewport: its top-left corner, or just below the frame's top.
+  const y = Math.max(box.y + 3, frameBox.y + 3);
+  if (y > frameBox.y + viewport - 3) {
+    await host.hover({position: {x: 3, y: 3}, force: true});
+  } else {
+    await page.mouse.move(box.x + 3, y, {steps: 2});
+  }
   await frame.waitForFunction((uid) => document.querySelector(`ve-content-element[table="tt_content"][uid="${uid}"]`)
     .shadowRoot.querySelector('.action-bar')?.classList.contains('hovered'), uid, {timeout: 5000}).catch(() => {});
 }
@@ -153,7 +179,7 @@ for (const pageId of pages) {
           const hover = async () => {
             await place(frame, item);
             await showBar(frame, item.uid);
-            await control.hover();
+            await pointAt(page, control);
           };
           const label = `page ${pageId} @${width} ${item.case} uid ${item.uid} "${name}"`;
           let state;
@@ -170,7 +196,7 @@ for (const pageId of pages) {
           const last = frame.locator(`ve-content-element[table="tt_content"][uid="${item.uid}"] .action-bar .button[aria-label="${names.at(-1)}"]`).first();
           await place(frame, item);
           await showBar(frame, item.uid);
-          await last.hover();
+          await pointAt(page, last);
           await expectBalloon(last, names.at(-1));
           await page.screenshot({path: join(shots, `lab-${pageId}-${width}-${item.case}${scheme ? `-${scheme}` : ''}.png`)});
           await page.mouse.move(away.x, away.y);
