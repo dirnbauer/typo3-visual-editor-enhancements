@@ -17,6 +17,8 @@ use Webconsulting\VisualEditorEnhancements\Service\FrontendConfiguration;
  */
 final class UserSettingsOverrideTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['rte_ckeditor'];
+
     protected array $testExtensionsToLoad = ['friendsoftypo3/visual-editor', 'webconsulting/visual-editor-enhancements'];
 
     #[\Override]
