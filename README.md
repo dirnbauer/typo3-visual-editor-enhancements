@@ -41,8 +41,11 @@ Distributed through Composer and Git only; there is no TER release.
 
 ## Install
 
+The package is not on Packagist; Composer installs it from its GitHub repository:
+
 ```bash
-composer require webconsulting/visual-editor-enhancements
+composer config repositories.visual-editor-enhancements vcs https://github.com/dirnbauer/typo3-visual-editor-enhancements.git
+composer require webconsulting/visual-editor-enhancements:^1.7
 vendor/bin/typo3 cache:flush
 ```
 

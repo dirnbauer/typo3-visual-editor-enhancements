@@ -44,18 +44,21 @@ Install
 =======
 
 The extension is distributed through Composer and Git only; there is no TER
-release and no :file:`ext_emconf.php`.
+release, no Packagist entry and no :file:`ext_emconf.php`. Composer installs it
+from its GitHub repository:
 
 ..  code-block:: bash
 
-    composer require webconsulting/visual-editor-enhancements
+    composer config repositories.visual-editor-enhancements vcs https://github.com/dirnbauer/typo3-visual-editor-enhancements.git
+    composer require webconsulting/visual-editor-enhancements:^1.7
     vendor/bin/typo3 cache:flush
 
 With DDEV:
 
 ..  code-block:: bash
 
-    ddev composer require webconsulting/visual-editor-enhancements
+    ddev composer config repositories.visual-editor-enhancements vcs https://github.com/dirnbauer/typo3-visual-editor-enhancements.git
+    ddev composer require webconsulting/visual-editor-enhancements:^1.7
     ddev typo3 cache:flush
 
 ..  _installation-enable:
