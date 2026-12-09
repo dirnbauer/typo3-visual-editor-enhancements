@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.8.0] — not released yet (prepared 2026-12-05)
+## [1.8.0] — 2026-12-09
 
 Text balloons on every icon-only button, action bars that a site's sticky
 header can no longer cover, a field settings panel that opens at once, and
