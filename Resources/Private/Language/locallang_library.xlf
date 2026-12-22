@@ -183,17 +183,17 @@
     </unit>
     <unit id="frontend.fieldChooser.colorChoose">
       <segment>
-        <source>Choose color</source>
+        <source>Choose colour</source>
       </segment>
     </unit>
     <unit id="frontend.fieldChooser.colorClear">
       <segment>
-        <source>Remove color</source>
+        <source>Remove colour</source>
       </segment>
     </unit>
     <unit id="frontend.fieldChooser.colorNone">
       <segment>
-        <source>No color set</source>
+        <source>No colour set</source>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.back">

@@ -124,7 +124,7 @@
     <unit id="frontend.library.previewHint">
       <segment state="final">
         <source>Hover an element to preview it here.</source>
-        <target>Element überfahren, um es hier in der Vorschau zu sehen.</target>
+        <target>Fahren Sie mit der Maus über ein Element, um die Vorschau hier anzuzeigen.</target>
       </segment>
     </unit>
     <unit id="frontend.library.contentAdded.title">
@@ -166,13 +166,13 @@
     <unit id="frontend.fieldChooser.loading">
       <segment state="final">
         <source>Loading…</source>
-        <target>Wird geladen…</target>
+        <target>Wird geladen …</target>
       </segment>
     </unit>
     <unit id="frontend.fieldChooser.loadingSlow">
       <segment state="final">
         <source>The server is slow to answer. Still loading…</source>
-        <target>Der Server antwortet langsam. Es wird weiter geladen…</target>
+        <target>Der Server antwortet langsam. Es wird weiter geladen …</target>
       </segment>
     </unit>
     <unit id="frontend.fieldChooser.retry">
@@ -322,7 +322,7 @@
     <unit id="frontend.inlineRecords.confirmTruncated">
       <segment state="final">
         <source>Counted up to this site's limit; there can be more.</source>
-        <target>Gezählt bis zur Grenze dieser Website; es können mehr sein.</target>
+        <target>Gezählt bis zum Limit dieser Website; es können noch weitere sein.</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.rowToolbar">
@@ -412,7 +412,7 @@
     <unit id="frontend.inlineRecords.workspaceLiveChange">
       <segment state="final">
         <source>Core attempted to change live data. The operation was rolled back. Use the backend form.</source>
-        <target>TYPO3 hat versucht, Live-Daten zu ändern. Die Änderung wurde zurückgerollt. Bitte das Backend-Formular verwenden.</target>
+        <target>TYPO3 hat versucht, Live-Daten zu ändern. Die Änderung wurde rückgängig gemacht. Bitte das Backend-Formular verwenden.</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.hidden">
@@ -514,7 +514,7 @@
     <unit id="frontend.inlineRecords.token">
       <segment state="final">
         <source>The editor session expired. Save pending edits before refreshing.</source>
-        <target>Die Editorsitzung ist abgelaufen. Offene Änderungen vor dem Neuladen sichern.</target>
+        <target>Die Editor-Session ist abgelaufen. Speichern Sie offene Änderungen vor dem Neuladen.</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.failed">
@@ -700,7 +700,7 @@
     <unit id="frontend.inlineRecords.syncDisabled">
       <segment state="final">
         <source>Synchronizing translations is switched off for this site.</source>
-        <target>Das Synchronisieren von Übersetzungen ist für diese Website ausgeschaltet.</target>
+        <target>Das Synchronisieren von Übersetzungen ist für diese Website deaktiviert.</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.orderFollowsDefault">
@@ -910,7 +910,7 @@
     <unit id="frontend.inlineRecords.contextWorkspace">
       <segment state="final">
         <source>Workspace draft «{title}»</source>
-        <target>Workspace-Entwurf «{title}»</target>
+        <target>Workspace-Entwurf „{title}“</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.modeDefault">
@@ -1096,7 +1096,7 @@
     <unit id="frontend.inlineRecords.firstVersionNext">
       <segment state="final">
         <source>Your next add, move or remove creates this element's first draft in this workspace.</source>
-        <target>Ihr nächstes Hinzufügen, Verschieben oder Entfernen legt den ersten Entwurf dieses Elements in diesem Workspace an.</target>
+        <target>Beim nächsten Hinzufügen, Verschieben oder Entfernen wird der erste Entwurf dieses Elements in diesem Workspace angelegt.</target>
       </segment>
     </unit>
     <unit id="frontend.inlineRecords.copyUnsupported">
@@ -1132,7 +1132,7 @@
     <unit id="frontend.inlineRecords.cascadeDisabled">
       <segment state="final">
         <source>Removing entries with nested entries or media is switched off for this site. Use the backend form.</source>
-        <target>Das Entfernen von Einträgen mit untergeordneten Einträgen oder Medien ist für diese Website ausgeschaltet. Bitte das Backend-Formular verwenden.</target>
+        <target>Das Entfernen von Einträgen mit untergeordneten Einträgen oder Medien ist für diese Website deaktiviert. Bitte das Backend-Formular verwenden.</target>
       </segment>
     </unit>
   </file>

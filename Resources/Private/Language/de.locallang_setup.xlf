@@ -10,25 +10,25 @@
     <unit id="showLibrary">
       <segment state="final">
         <source>Show the "Add content" button</source>
-        <target>Schaltfläche „Inhalt hinzufügen“ anzeigen</target>
+        <target>Button „Inhalt hinzufügen“ anzeigen</target>
       </segment>
     </unit>
     <unit id="showLibrary.description">
       <segment state="final">
         <source>Shows the floating button that opens the element library while editing a page in the visual editor.</source>
-        <target>Zeigt die schwebende Schaltfläche, die im visuellen Editor die Element-Bibliothek öffnet.</target>
+        <target>Zeigt den schwebenden Button, der im visuellen Editor die Element-Bibliothek öffnet.</target>
       </segment>
     </unit>
     <unit id="showContextButtons">
       <segment state="final">
         <source>Show floating edit buttons</source>
-        <target>Schwebende Bearbeitungsschaltflächen anzeigen</target>
+        <target>Schwebende Bearbeitungs-Buttons anzeigen</target>
       </segment>
     </unit>
     <unit id="showContextButtons.description">
       <segment state="final">
         <source>Shows context-sensitive floating buttons while hovering or focusing content in the visual editor: link edit buttons and the per-output field settings buttons.</source>
-        <target>Zeigt kontextabhängige schwebende Schaltflächen beim Überfahren oder Fokussieren von Inhalten im visuellen Editor: Link-Bearbeitung und die Feld-Einstellungen-Schaltflächen an bearbeitbaren Ausgaben.</target>
+        <target>Zeigt kontextabhängige schwebende Buttons beim Überfahren oder Fokussieren von Inhalten im visuellen Editor: Link-Bearbeitung sowie Buttons für Feld-Einstellungen an bearbeitbaren Ausgaben.</target>
       </segment>
     </unit>
     <unit id="fieldChooserMode">
@@ -106,7 +106,7 @@
     <unit id="actionLabels.description">
       <segment state="final">
         <source>How the buttons above a content element show their names. The text is very small and never moves the buttons.</source>
-        <target>Wie die Buttons über einem Inhaltselement ihre Namen zeigen. Der Text ist sehr klein und verschiebt die Buttons nie.</target>
+        <target>Wie die Buttons über einem Content-Element ihre Beschriftung anzeigen. Der Text ist sehr klein und verschiebt die Buttons nie.</target>
       </segment>
     </unit>
     <unit id="actionLabels.balloon">
@@ -142,7 +142,7 @@
     <unit id="entriesLayout.description">
       <segment state="final">
         <source>Where the panel for a content element's entries (feature cards, FAQ items, …) opens.</source>
-        <target>Wo sich das Panel für die Einträge eines Inhaltselements (Feature-Karten, FAQ-Einträge, …) öffnet.</target>
+        <target>Wo sich das Panel für die Einträge eines Content-Elements (Feature-Cards, FAQ-Einträge, …) öffnet.</target>
       </segment>
     </unit>
     <unit id="entriesLayout.inspector">
@@ -160,7 +160,7 @@
     <unit id="entriesLayout.anchored">
       <segment state="final">
         <source>Below the element's toolbar, scrolls with it</source>
-        <target>Unter der Werkzeugleiste des Elements, scrollt mit</target>
+        <target>Unter der Toolbar des Elements, scrollt mit</target>
       </segment>
     </unit>
     <unit id="collectionRows">
@@ -172,7 +172,7 @@
     <unit id="collectionRows.description">
       <segment state="final">
         <source>Whether entries (feature cards, FAQ items, …) can also be changed right on the page. Works for templates that mark their entries; the entries panel always offers every action and is the keyboard path.</source>
-        <target>Ob Einträge (Feature-Karten, FAQ-Einträge, …) auch direkt auf der Seite geändert werden können. Wirkt bei Templates, die ihre Einträge markieren; das Einträge-Panel bietet immer alle Aktionen und ist der Weg für die Tastatur.</target>
+        <target>Ob Einträge (Feature-Cards, FAQ-Einträge, …) auch direkt auf der Seite bearbeitet werden können. Funktioniert bei Templates, die ihre Einträge markieren; das Einträge-Panel bietet immer alle Aktionen und bleibt per Tastatur bedienbar.</target>
       </segment>
     </unit>
     <unit id="collectionRows.panel">
