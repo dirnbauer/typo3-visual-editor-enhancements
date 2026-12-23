@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.1] — 2026-12-23
+
+### Changed
+
+- Clarify German editing controls and use British English spelling in the colour picker. The action bar tests now cover both the switch and button controls.
+
 ## [1.8.0] — 2026-12-09
 
 Text balloons on every icon-only button, action bars that a site's sticky
