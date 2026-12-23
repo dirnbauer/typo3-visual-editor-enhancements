@@ -1,6 +1,6 @@
 import {join} from 'node:path';
 import {expect, test} from '@playwright/test';
-import {actionBarHarness, screenshotDir} from './support/action-bar-harness.js';
+import {actionBarHarness, screenshotDir, visibleElementToggleName} from './support/action-bar-harness.js';
 
 /**
  * Action-bar labels (User settings > Visual editor > Action bar labels) and
@@ -9,6 +9,7 @@ import {actionBarHarness, screenshotDir} from './support/action-bar-harness.js';
  */
 
 const bar = (uid = 1) => `ve-content-element[uid="${uid}"]`;
+const visibilityToggle = 'button:has(ve-icon[name^="actions-toggle-"])';
 
 /** Hover the element so the vendor shows its bar (class "hovered"). */
 async function showBar(page, uid = 1) {
@@ -56,10 +57,11 @@ test('adopts one shared stylesheet per element and keeps vendor buttons intact',
   expect(result.first).toBe(1);
   expect(result.second).toBe(1);
   expect(result.shared).toBe(true);
+  const toggleName = await visibleElementToggleName();
   // The vendor's title + aria-label bindings and its single icon child stay untouched.
   expect(result.vendor).toEqual([
     {tag: 'typo3-backend-contextual-record-edit-trigger', title: 'Edit content element', name: 'Edit content element', children: 1},
-    {tag: 'button', title: 'Show content element', name: 'Show content element', children: 1},
+    {tag: 'button', title: toggleName, name: toggleName, children: 1},
     {tag: 'button', title: 'Delete content element', name: 'Delete content element', children: 1},
     {tag: 'button', title: 'Add content element', name: 'Add content element', children: 1},
   ]);
@@ -147,19 +149,22 @@ test('the contextual edit trigger host renders its ::after label (CSS Scoping), 
 test('a click pins the caption until the pointer leaves, and a Lit re-render keeps labels and injected buttons', async ({page}) => {
   await actionBarHarness(page);
   await showBar(page);
-  const toggle = buttonLocator(page, 'button[role="switch"]');
+  const toggle = buttonLocator(page, visibilityToggle);
   await toggle.click();
   // The vendor toggled isHidden and re-rendered its template.
   await expect.poll(() => page.evaluate(() => document.querySelector('ve-content-element').isHidden)).toBe(true);
+  await expect(toggle).toHaveAccessibleName('Show content element');
+  await expect(toggle).toHaveAttribute('data-ve-label', 'Show');
   const rect = await barRect(page);
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height + 60, {steps: 4}); // out of the bar, still inside the element
   await page.waitForTimeout(200);
   let state = await page.evaluate(() => {
     const actionBar = document.querySelector('ve-content-element').shadowRoot.querySelector('.action-bar');
-    return {pinned: actionBar.hasAttribute('data-ve-labels-pinned'), mode: actionBar.dataset.veLabels, current: actionBar.querySelector('[data-ve-label-current]')?.getAttribute('role'),
-      ours: [...actionBar.querySelectorAll('[data-ve-enhancement]')].map((button) => button.dataset.veEnhancement), label: actionBar.querySelector('[role="switch"]').dataset.veLabel};
+    return {pinned: actionBar.hasAttribute('data-ve-labels-pinned'), mode: actionBar.dataset.veLabels,
+      ours: [...actionBar.querySelectorAll('[data-ve-enhancement]')].map((button) => button.dataset.veEnhancement)};
   });
-  expect(state).toEqual({pinned: true, mode: 'caption', current: 'switch', ours: ['field-chooser', 'inline-records', 'inline-add'], label: 'Show'});
+  expect(state).toEqual({pinned: true, mode: 'caption', ours: ['field-chooser', 'inline-records', 'inline-add']});
+  await expect(toggle).toHaveAttribute('data-ve-label-current', '');
   await page.mouse.move(5, 5, {steps: 4}); // leave the element
   await page.waitForTimeout(200);
   state = await page.evaluate(() => {
@@ -392,7 +397,7 @@ test('#8 Entries explains a failed capability fetch (403) in the inspector inste
 test('#13 caption follows the keyboard focus after Tab inside the bar, not the earlier click pin', async ({page}) => {
   await actionBarHarness(page);
   await showBar(page);
-  await buttonLocator(page, 'button[role="switch"]').click();
+  await buttonLocator(page, visibilityToggle).click();
   await page.keyboard.press('Tab');
   await expect.poll(() => page.evaluate(() => document.querySelector('ve-content-element').shadowRoot.activeElement?.getAttribute('aria-label'))).toBe('Delete content element');
   const rect = await barRect(page);

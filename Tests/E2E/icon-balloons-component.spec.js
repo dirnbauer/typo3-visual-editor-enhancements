@@ -1,7 +1,7 @@
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {expect, test} from '@playwright/test';
-import {actionBarHarness, element, screenshotDir} from './support/action-bar-harness.js';
+import {actionBarHarness, element, screenshotDir, visibleElementToggleName} from './support/action-bar-harness.js';
 import {balloonState, checkControl, expectBalloon, expectNoBalloonFor, isTopMostAtCentre} from './support/balloons.js';
 
 /**
@@ -118,7 +118,7 @@ test('every action-bar button - the vendor\'s and ours - gets its balloon with t
   await showBar(page, 17);
   const names = await page.locator(`${ce(17)} .action-bar .button:not([hidden])`).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   // Our buttons follow the vendor's Edit (Frontend/element-field-actions.js insertAfterEdit).
-  expect(names).toEqual(['Edit content element', 'Settings', 'Entries', 'Add entry', 'Show content element', 'Delete content element', 'Add content element']);
+  expect(names).toEqual(['Edit content element', 'Settings', 'Entries', 'Add entry', await visibleElementToggleName(), 'Delete content element', 'Add content element']);
   for (const name of names) {
     await showBar(page, 17);
     const control = button(page, 17, name);

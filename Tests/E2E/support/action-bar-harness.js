@@ -58,6 +58,13 @@ export async function labels(lang = 'en') {
   };
 }
 
+// Visual Editor 1.12 calls its switch "Show" in both states. Newer versions
+// name the button after the next action, "Hide" for a visible element.
+export async function visibleElementToggleName() {
+  const lang = await labels();
+  return lang['frontend.hideContentElement'] ?? lang['frontend.showContentElement'];
+}
+
 async function importMap() {
   const imports = {'lit': '/contrib/lit/index.js', 'lit/': '/contrib/lit/', 'lit-element/': '/contrib/lit-element/', 'lit-html': '/contrib/lit-html/lit-html.js',
     'lit-html/': '/contrib/lit-html/', '@lit/reactive-element': '/contrib/@lit/reactive-element/reactive-element.js', '@lit/reactive-element/': '/contrib/@lit/reactive-element/',
