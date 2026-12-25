@@ -1,5 +1,6 @@
 import {BalloonPanelView, normalizeToolbarConfig, ToolbarView} from '@ckeditor/ckeditor5-ui';
 import {floatingToolbarItems} from '@webconsulting/visual-editor-enhancements/Shared/floating-toolbar-items.js';
+import {getTopSafe} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-placement.js';
 
 /**
  * The one place this extension reaches into the Visual Editor's own runtime.
@@ -84,10 +85,17 @@ function installInlineToolbar(editableRichText) {
   panel.content.add(toolbar);
 
   // InlineEditorUIView#_getPanelPositionTop and #_getPanelPositions, plus the
-  // gap: above the editable when it fits, at the top of the viewport while a
-  // long editable is scrolled past its top, below it otherwise.
+  // gap and fixed/sticky site header clearance: above the editable when it
+  // fits, below the sticky header (or viewport top) while a long editable is
+  // scrolled past its top, below the editable otherwise.
   const panelTop = (editableRect, panelRect) => {
-    const viewportTop = ui.viewportOffset?.visualTop || 0;
+    const headerTop = getTopSafe(editableElement.ownerDocument, {
+      left: editableRect.left,
+      top: 0,
+      right: editableRect.right,
+      bottom: panelRect.height + TOOLBAR_GAP,
+    }, editableRichText);
+    const viewportTop = Math.max(ui.viewportOffset?.visualTop || 0, headerTop);
     if (editableRect.top > panelRect.height + TOOLBAR_GAP + viewportTop) {
       return editableRect.top - panelRect.height - TOOLBAR_GAP;
     }

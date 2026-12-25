@@ -169,18 +169,6 @@ async function resolve(element, marker) {
   return null;
 }
 
-/** Boxes of the marker's clipping ancestors (sliders, scroll areas). */
-function clipBoxes(node) {
-  const boxes = [];
-  for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-    const style = getComputedStyle(parent);
-    if (/(hidden|clip|auto|scroll)/.test(`${style.overflowX} ${style.overflowY}`)) {
-      boxes.push(parent.getBoundingClientRect());
-    }
-  }
-  return boxes;
-}
-
 function deepActive() {
   let active = document.activeElement;
   while (active?.shadowRoot?.activeElement) { active = active.shadowRoot.activeElement; }
@@ -251,7 +239,7 @@ async function showRail(element, marker, {focus = ''} = {}) {
   }
   const root = {table: element.getAttribute('table') ?? '', uid: Number(element.getAttribute('uid'))};
   rail.showFor(marker, {items: railItems(element, root, marker, resolved), label: railLabel(resolved),
-    clips: () => clipBoxes(marker), onEscape: () => focusEntry(marker)});
+    onEscape: () => focusEntry(marker)});
   if (focus) {
     await rail.updateComplete;
     rail.button(focus)?.focus({preventScroll: true});

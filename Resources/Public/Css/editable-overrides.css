@@ -56,10 +56,64 @@ ve-editable-rich-text .ck-editor__editable li > .ck-list-bogus-paragraph {
 
 /* Deliberately NOT scoped: CKEditor appends balloon panels and dropdown
    panels to <body>, outside the component, so a descendant selector would
-   never match them. */
+   never match them. Backend theme tokens (--ve-t3-*) keep the floating
+   toolbar and dropdown panels legible in dark mode as well as light mode. */
 .ck.ck-balloon-panel,
 .ck.ck-dropdown__panel {
   z-index: 2147483001 !important;
+  color-scheme: var(--ve-t3-color-scheme, light dark);
+  --ck-color-base-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-base-foreground: var(--ve-t3-surface, light-dark(#fafafa, #1f1f1f));
+  --ck-color-base-border: var(--ve-t3-border, light-dark(#ccced1, #424242));
+  --ck-color-base-text: var(--ve-t3-text, light-dark(#333, #e6e6e6));
+  --ck-color-text: var(--ve-t3-text, light-dark(#333, #e6e6e6));
+  --ck-color-toolbar-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-toolbar-border: var(--ve-t3-border, light-dark(#ccced1, #424242));
+  --ck-color-panel-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-panel-border: var(--ve-t3-border, light-dark(#ccced1, #424242));
+  --ck-color-dropdown-panel-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-dropdown-panel-border: var(--ve-t3-border, light-dark(#ccced1, #424242));
+  --ck-color-list-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-list-button-hover-background: var(--ve-t3-hover, light-dark(#f0f0f0, #383838));
+  --ck-color-list-button-on-background: var(--ve-t3-primary, #2977ff);
+  --ck-color-list-button-on-text: var(--ve-t3-on-primary, #fff);
+  --ck-color-button-default-hover-background: var(--ve-t3-hover, light-dark(#f0f0f0, #383838));
+  --ck-color-button-default-active-background: var(--ve-t3-hover, light-dark(#e6e6e6, #424242));
+  --ck-color-button-on-background: color-mix(in srgb, var(--ve-t3-primary, #2977ff) 16%, var(--ve-t3-surface-raised, light-dark(#fff, #292929)));
+  --ck-color-button-on-hover-background: color-mix(in srgb, var(--ve-t3-primary, #2977ff) 24%, var(--ve-t3-surface-raised, light-dark(#fff, #292929)));
+  --ck-color-button-on-color: var(--ve-t3-primary-text, light-dark(#2977ff, #7aa7ff));
+  --ck-color-input-background: var(--ve-t3-surface-raised, light-dark(#fff, #292929));
+  --ck-color-input-border: var(--ve-t3-input-border, light-dark(#ccced1, #555));
+  --ck-color-input-text: var(--ve-t3-text, light-dark(#333, #e6e6e6));
+}
+
+/* Drop-zone visibility & stacking-context safety (Visual Editor 1.13+):
+   Site sections with `isolation: isolate` trap a content element's own
+   <ve-drop-zone> (z-index 10000/10001) beneath the following sibling section's
+   background/border. Neutralize isolation on content elements at all times,
+   and lift it on content areas during drags so drop lines and labels clear
+   fixed site headers while keeping page backgrounds intact at rest. */
+ve-content-element {
+  isolation: auto !important;
+}
+
+:root:has(ve-content-element.ve-dragged) ve-content-area,
+:root.ve-library-dragging ve-content-area {
+  isolation: auto !important;
+}
+
+/* Match Visual Editor's iframe drag pass-through during Element Library drags
+   so embedded iframes never swallow dragover/pointermove events. */
+:root.ve-library-dragging iframe {
+  pointer-events: none !important;
+}
+
+/* Suspend the Visual Editor's spotlight overlay (z-index 999999) during any
+   drag so drop zones and target pills stay bright and unobstructed. */
+:root:has(ve-content-element.ve-dragged) #spotlightOverlay,
+:root.ve-library-dragging #spotlightOverlay {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* Collection entries marked by f:mark.item (edit mode only - the markers do
@@ -78,16 +132,18 @@ ve-editable-rich-text .ck-editor__editable li > .ck-list-bogus-paragraph {
 
 [data-ve-entry-active],
 [data-ve-item-highlight] {
-  outline: 2px solid var(--ve-t3-primary-text, LinkText);
+  outline: 2px solid var(--ve-accent, var(--ve-t3-primary-text, LinkText));
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ve-halo, #fff) 65%, transparent);
 }
 
 /* The entry the on-page row toolbar belongs to (collectionRows = rows,
-   Frontend/components/ve-row-actions.js): a quiet outline, so the toolbar
-   reads as this entry's. */
+   Frontend/components/ve-row-actions.js): a quiet outline with a contrasting
+   halo so the toolbar reads as this entry's on both light and dark surfaces. */
 [data-ve-item-current] {
-  outline: 1px solid color-mix(in srgb, var(--ve-t3-primary-text, LinkText) 55%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--ve-accent, var(--ve-t3-primary-text, LinkText)) 70%, transparent);
   outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ve-halo, #fff) 55%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -29,8 +29,21 @@ import {barShift} from '@webconsulting/visual-editor-enhancements/Shared/bar-occ
  * without fixed or sticky boxes nothing differs from the Visual Editor.
  */
 
+const IGNORED_ANCESTORS = 've-editable-text, ve-editable-rich-text, .ck-editor, [class^="ck"], [class*=" ck"], [data-ve-balloon-host]';
 const CHROME = (element) => element.localName.startsWith('ve-')
-  || element.closest('[class^="ck"], [class*=" ck"], [data-ve-balloon-host]') !== null;
+  || element.closest(IGNORED_ANCESTORS) !== null;
+
+/**
+ * True when a MutationObserver target belongs to the editor's own chrome or
+ * to an inline editable (typing in text / CKEditor must never trigger a 250ms
+ * TreeWalker rescan).
+ * @param {Node|null} target
+ * @return {boolean}
+ */
+export function isIgnoredPlacementMutationTarget(target) {
+  const element = target instanceof Element ? target : target?.parentElement ?? null;
+  return element === null || CHROME(element);
+}
 
 class ActionBarPlacement {
   /** @param {Document} doc */
@@ -54,10 +67,11 @@ class ActionBarPlacement {
     this.doc.addEventListener('scroll', () => this.schedule(), capture);
     view?.addEventListener('resize', () => { this.rescan(); this.schedule(); }, {passive: true});
     new MutationObserver((records) => {
-      // The editor's own chrome changes all the time; only the page's DOM matters.
-      // Throttled, not debounced: a page that never stops changing (sliders,
-      // counters, a shrinking header) must still be rescanned.
-      if (this.scanTimer === 0 && records.some((record) => record.target instanceof Element && !CHROME(record.target))) {
+      // The editor's own chrome and inline editables change all the time while
+      // typing; only the page's layout DOM matters. Throttled, not debounced:
+      // a page that never stops changing (sliders, counters, a shrinking
+      // header) must still be rescanned.
+      if (this.scanTimer === 0 && records.some((record) => !isIgnoredPlacementMutationTarget(record.target))) {
         this.scanTimer = setTimeout(() => { this.scanTimer = 0; this.rescan(); this.schedule(); }, 250);
       }
     }).observe(this.doc.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open']});
@@ -116,13 +130,13 @@ class ActionBarPlacement {
   }
 
   /**
-   * @param {Element} host the bar's content element
+   * @param {Element|null} [host] the bar's content element (optional)
    * @return {Array<{left: number, top: number, right: number, bottom: number}>}
    */
-  occludersFor(host) {
+  occludersFor(host = null) {
     const boxes = [];
     for (const node of this.candidates) {
-      if (!node.isConnected || node.contains(host) || host.contains(node)) {
+      if (!node.isConnected || (host !== null && (node.contains(host) || host.contains(node)))) {
         continue;
       }
       const style = getComputedStyle(node);
@@ -139,6 +153,26 @@ class ActionBarPlacement {
     return boxes;
   }
 
+  /**
+   * Safe top offset (px) below any fixed/sticky site header overlapping `box`
+   * horizontally (0 when no header covers that horizontal span).
+   * @param {{left: number, top: number, right: number, bottom: number}} box
+   * @param {Element|null} [excludeHost]
+   * @return {number}
+   */
+  topSafeFor(box, excludeHost = null) {
+    const root = this.doc.documentElement;
+    const viewport = {
+      width: root.clientWidth || this.doc.defaultView?.innerWidth || 0,
+      height: root.clientHeight || this.doc.defaultView?.innerHeight || 0,
+    };
+    if (viewport.width <= 0 || viewport.height <= 0) {
+      return 0;
+    }
+    const paddingTop = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+    return barShift(box, this.occludersFor(excludeHost), viewport, paddingTop).topSafe;
+  }
+
   place() {
     const root = this.doc.documentElement;
     const viewport = {width: root.clientWidth, height: root.clientHeight};
@@ -151,13 +185,16 @@ class ActionBarPlacement {
         continue;
       }
       this.track(host);
-      const shown = bar.classList.contains('hovered') || bar.classList.contains('hidden') || host.matches(':focus-within');
+      const barStyle = getComputedStyle(bar);
+      const shown = bar.classList.contains('hovered')
+        || bar.classList.contains('hidden')
+        || (host.matches(':focus-within') && parseFloat(barStyle.opacity) > 0);
       if (!shown || bar.classList.contains('dragAndDropActive')) {
         continue;
       }
       active.add(bar);
       const rect = bar.getBoundingClientRect();
-      const [tx = 0, ty = 0] = (getComputedStyle(bar).translate || 'none').split(' ').map((value) => parseFloat(value) || 0);
+      const [tx = 0, ty = 0] = (barStyle.translate || 'none').split(' ').map((value) => parseFloat(value) || 0);
       const natural = {left: rect.left - tx, top: rect.top - ty, right: rect.right - tx, bottom: rect.bottom - ty};
       const {dx, dy} = barShift(natural, this.occludersFor(host), viewport, paddingTop);
       this.apply(bar, dx, dy);
@@ -235,4 +272,17 @@ export function installActionBarPlacement(doc = document) {
     Object.defineProperty(doc.defaultView, 'veActionBarPlacement', {value: placement, configurable: true});
   }
   return placement;
+}
+
+/**
+ * Returns the sticky/fixed header safe top offset (px) for a horizontal box in
+ * `doc`, or 0 when placement is not installed or no header overlaps the box.
+ * @param {Document} doc
+ * @param {{left: number, top: number, right: number, bottom: number}} box
+ * @param {Element|null} [excludeHost]
+ * @return {number}
+ */
+export function getTopSafe(doc = document, box, excludeHost = null) {
+  const placement = installed.get(doc);
+  return placement ? placement.topSafeFor(box, excludeHost) : 0;
 }

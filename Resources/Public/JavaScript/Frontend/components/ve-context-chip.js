@@ -3,6 +3,7 @@ import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 import {clamp, translate, viewportSize, ViewportTracker} from '@webconsulting/visual-editor-enhancements/Shared/dom-utils.js';
 import {slidersIconSvg} from '@webconsulting/visual-editor-enhancements/Shared/icons.js';
 import {themeTokens} from '@webconsulting/visual-editor-enhancements/Shared/theme.js';
+import {isDraggingNow, onDragStateChange} from '@webconsulting/visual-editor-enhancements/Frontend/drag-state.js';
 
 /**
  * Singleton floating chip button shown next to the hovered (or focused)
@@ -39,9 +40,21 @@ export class VeContextChip extends LitElement {
         this.#position();
       }
     });
+    this.unsubscribeDrag = null;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribeDrag = onDragStateChange((dragging) => {
+      if (dragging) {
+        this.hideNow();
+      }
+    });
   }
 
   disconnectedCallback() {
+    this.unsubscribeDrag?.();
+    this.unsubscribeDrag = null;
     this.hideNow();
     super.disconnectedCallback();
   }
@@ -54,6 +67,9 @@ export class VeContextChip extends LitElement {
    * @param {(outputElement: Element, anchorRect: DOMRect) => void} activate
    */
   showFor(target, activate) {
+    if (isDraggingNow()) {
+      return;
+    }
     this.#cancelHide();
     this.target = target;
     this.activate = activate;
@@ -114,9 +130,22 @@ export class VeContextChip extends LitElement {
       if (leftSide >= edge) {
         left = leftSide;
       } else {
-        // Neither side fits: sit inside the output's top-right corner.
-        left = rect.right - size - edge;
-        top = rect.top + edge;
+        // Neither side fits: sit inside the output's top-right corner,
+        // stepping left of <ve-editable-text>'s .buttons (reset/invalid) when present.
+        const buttonsRect = this.target.shadowRoot?.querySelector('.buttons')?.getBoundingClientRect();
+        if (buttonsRect && buttonsRect.width > 0 && buttonsRect.height > 0) {
+          const leftOfButtons = buttonsRect.left - size - gap;
+          if (leftOfButtons >= rect.left + edge) {
+            left = leftOfButtons;
+            top = rect.top + edge;
+          } else {
+            left = rect.right - size - edge;
+            top = rect.top - size - gap >= edge ? rect.top - size - gap : rect.bottom + gap;
+          }
+        } else {
+          left = rect.right - size - edge;
+          top = rect.top + edge;
+        }
       }
     }
     left = clamp(left, edge, viewportWidth - size - edge);
@@ -138,6 +167,9 @@ export class VeContextChip extends LitElement {
   }
 
   #handlePointerLeave() {
+    if (this.target?.matches?.(':focus-within')) {
+      return;
+    }
     this.scheduleHide();
   }
 
@@ -174,7 +206,7 @@ export class VeContextChip extends LitElement {
   static styles = [themeTokens, css`
     :host {
       position: fixed;
-      z-index: 100001;
+      z-index: 1000101;
       opacity: 0;
       transform: scale(0.9);
       pointer-events: none;

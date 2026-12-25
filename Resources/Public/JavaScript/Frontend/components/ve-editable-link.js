@@ -8,6 +8,7 @@ import {linkIconSvg} from '@webconsulting/visual-editor-enhancements/Shared/icon
 import {createClippingLift} from '@webconsulting/visual-editor-enhancements/Shared/overflow-clipping.js';
 import {requestLinkEdit} from '@webconsulting/visual-editor-enhancements/Shared/link-edit-request.js';
 import {themeTokens} from '@webconsulting/visual-editor-enhancements/Shared/theme.js';
+import {isDraggingNow, onDragStateChange} from '@webconsulting/visual-editor-enhancements/Frontend/drag-state.js';
 
 /**
  * Inline editor for pure TCA type=link fields: renders a floating link icon
@@ -46,12 +47,28 @@ export class VeEditableLink extends LitElement {
     this.buttonStyle = '';
     this.hovered = false;
     this.pointerActivated = false;
+    this.dragging = isDraggingNow();
+    this.unsubscribeDrag = null;
     this.syncRaf = 0;
     this.viewportTracker = new ViewportTracker(() => this.#scheduleSync());
     this.clipping = createClippingLift(this);
     this.focusAnchor = null;
     this.onFocusChange = (event) => {
-      this.#rememberFocusAnchor(event);
+      if (event.type === 'focusout') {
+        const next = event.relatedTarget;
+        const group = this.#anchorElement();
+        const staysInside = next instanceof Node && (
+          next === this
+          || this.contains(next)
+          || (this.shadowRoot?.contains(next) ?? false)
+          || (group !== null && (next === group || group.contains(next)))
+        );
+        if (!staysInside) {
+          this.pointerActivated = false;
+        }
+      } else {
+        this.#rememberFocusAnchor(event);
+      }
       this.#scheduleSync();
     };
     this.onPointerDown = (event) => {
@@ -90,9 +107,19 @@ export class VeEditableLink extends LitElement {
     document.addEventListener('focusout', this.onFocusChange);
     document.addEventListener('pointerdown', this.onPointerDown, true);
     document.addEventListener('click', this.onClick, true);
+    this.unsubscribeDrag = onDragStateChange((dragging) => {
+      this.dragging = dragging;
+      if (dragging) {
+        this.pointerActivated = false;
+        this.hovered = false;
+      }
+      this.#sync();
+    });
   }
 
   disconnectedCallback() {
+    this.unsubscribeDrag?.();
+    this.unsubscribeDrag = null;
     document.removeEventListener('focusin', this.onFocusChange);
     document.removeEventListener('focusout', this.onFocusChange);
     document.removeEventListener('pointerdown', this.onPointerDown, true);
@@ -132,10 +159,12 @@ export class VeEditableLink extends LitElement {
    */
   #sync() {
     const group = this.#anchorElement();
-    const next = this.hovered
+    const next = !this.dragging && (
+      this.hovered
       || this.pointerActivated
       || this.matches(':focus-within')
-      || (group !== null && typeof group.matches === 'function' && group.matches(':focus-within'));
+      || (group !== null && typeof group.matches === 'function' && group.matches(':focus-within'))
+    );
 
     if (next && group !== null) {
       this.#positionButton(group);
@@ -370,7 +399,7 @@ export class VeEditableLink extends LitElement {
       position: fixed;
       top: var(--ve-link-button-top, -1000px);
       left: var(--ve-link-button-left, -1000px);
-      z-index: 100002;
+      z-index: 1000102;
       display: inline-flex;
       align-items: center;
       justify-content: center;

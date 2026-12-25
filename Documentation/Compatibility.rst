@@ -16,7 +16,11 @@ November 2026 (component specs and the lab's regular-runtime suite); the
 selectors the action-bar labels rely on are audited in
 :ref:`compatibility-action-bar-labels`. 1.8.0 is tested against **1.12.0**
 with TYPO3 14.3.12 (5 December 2026: component specs and the balloon and
-rich-text specs on the lab's pages).
+rich-text specs on the lab's pages). **Unreleased** changes are audited and
+tested against **1.13.2** (25 December 2026: line-based drop zones,
+Spotlight overlay, margin-based ``--auto-no-overlap-padding``, and
+``frontend.hideContentElement``) while remaining dual-compatible with
+1.10.2–1.12.x.
 
 1.10.3 changes one file, :file:`Classes/Middleware/EditModeMiddleware.php`:
 edit mode keeps the preview simulator's decision about hidden pages and
@@ -241,6 +245,30 @@ The labels (:ref:`usage-action-bar-labels`) patch nothing. Audited against
     (``!important`` over the vendor's inline ``padding-bottom``). Visual
     Editor 1.12 gave the bar an absolutely positioned ``::after`` of its own
     (the pointer bridge to the frame), which 1.6-1.7 used as the caption row.
+*   Visual Editor 1.13.2: the vendor moved ``--auto-no-overlap-padding``
+    from ``padding-bottom`` to ``margin-bottom`` (and ``margin-top`` on
+    ``.action-bar.inside``) and introduced ``frontend.hideContentElement``
+    for visible elements. :file:`Frontend/action-bar-labels.js` inspects the
+    element's adopted vendor stylesheet and switches ``caption`` mode to fixed
+    bottom padding (18 px) and caption offset (4 px) when margin-based
+    no-overlap is detected, so bars never stretch twice and ``.inside`` bars
+    never shift captions over icons. ``frontend.hideContentElement`` maps to
+    the short label ``Hide`` / ``Verbergen``.
+*   Visual Editor 1.13.2 drop zones and Spotlight: the vendor replaced 30 px
+    hover boxes (``_dragOver`` / ``isDragHovering``) with 2 px line drop zones
+    (``isTarget``, ``isDimmed``, ``shift``, ``placeLabel()``,
+    ``updatePlacement()``) and keeps ``#spotlightOverlay`` at
+    ``z-index: 999999``. The element library's drop controller
+    (:file:`components/ve-element-library/drop-target.js` and pure
+    :file:`Shared/drop-zone-targeting.js`) feature-detects VE 1.13+ line drop
+    zones versus VE <= 1.12 hover boxes, runs coincident-line spreading and
+    nearest-in-innermost-area targeting, clamps target pills below fixed/sticky
+    site headers, suspends ``#spotlightOverlay`` during drags, neutralizes
+    ``isolation: isolate`` traps on ``ve-content-element`` (and on
+    ``ve-content-area`` during drags), injects a non-destructive visibility
+    stylesheet into VE 1.13+ ``ve-drop-zone`` shadow roots
+    (:file:`Frontend/drop-zone-visibility.js`), and places all enhancement
+    chrome above ``z-index: 999999``.
 *   1.8.0: a shown bar that a fixed or sticky box of the site would cover
     gets an inline ``translate`` (:ref:`usage-action-bar-placement`); the
     vendor's ``top``, ``bottom`` and ``--_ve-action-bar-top`` stay untouched.
@@ -276,7 +304,12 @@ Version support
         -   PHP
         -   Visual Editor
 
-    *   -   1.8.x
+    *   -   1.8.x (unreleased)
+        -   14.3.7+ (tested: 14.3.12)
+        -   8.4, 8.5
+        -   1.10.2+ (tested: 1.12.0, 1.13.2)
+
+    *   -   1.8.0 - 1.8.1
         -   14.3.7+ (tested: 14.3.12)
         -   8.4, 8.5
         -   1.10.2+ (tested: 1.12.0)

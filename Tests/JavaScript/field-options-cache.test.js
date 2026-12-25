@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import {beforeEach, describe, it, mock} from 'node:test';
 
-import {clearFieldOptionsCache, fetchFieldOptions} from '../../Resources/Public/JavaScript/Shared/field-options-cache.js';
+import {clearFieldOptionsCache, createIntentLimiter, fetchFieldOptions} from '../../Resources/Public/JavaScript/Shared/field-options-cache.js';
 
 beforeEach(() => {
   clearFieldOptionsCache();
@@ -97,4 +97,31 @@ it('separates workspace, language and authorized relation contexts', async () =>
   await fetchFieldOptions('items', 1, [{table: 'tt_content', uid: 2, field: 'items'}]);
   assert.equal(globalThis.fetch.mock.calls.length, 4);
   assert.match(globalThis.fetch.mock.calls[3].arguments[0], /context=/);
+});
+
+describe('createIntentLimiter', () => {
+  it('settles superseded queued promises with AbortError and runs the latest intent', async () => {
+    const limiter = createIntentLimiter(2);
+    const resolvers = [];
+    const task = (id) => () => new Promise((resolve) => {
+      resolvers.push(() => resolve(id));
+    });
+
+    const p1 = limiter.enqueue(task(1));
+    const p2 = limiter.enqueue(task(2));
+    const superseded = limiter.enqueue(task(3));
+    const latest = limiter.enqueue(task(4));
+
+    assert.deepEqual(limiter.state(), {inFlight: 2, queued: 1});
+    await assert.rejects(superseded, (error) => error?.name === 'AbortError');
+
+    while (resolvers.length > 0 || limiter.state().inFlight > 0) {
+      while (resolvers.length > 0) {
+        resolvers.shift()();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.deepEqual(await Promise.all([p1, p2, latest]), [1, 2, 4]);
+    assert.deepEqual(limiter.state(), {inFlight: 0, queued: 0});
+  });
 });

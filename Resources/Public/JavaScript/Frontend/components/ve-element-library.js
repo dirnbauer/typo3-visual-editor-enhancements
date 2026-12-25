@@ -3,17 +3,20 @@ import {classMap} from 'lit/directives/class-map.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {lll} from '@typo3/core/lit-helper.js';
 import {dragInProgressStore} from '@typo3/visual-editor/Frontend/stores/drag-store';
-import {initVelocityScroll} from '@typo3/visual-editor/Frontend/components/ve-drag-handle/velocity-scroll';
 import {elementLibraryColumns} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
 import {elementLibraryCategories, elementLibraryOpen, elementLibraryRecent, elementLibrarySearch} from '@webconsulting/visual-editor-enhancements/Shared/local-stores.js';
 import {LIST_WIDTH, MAX_CONCURRENT_PREVIEWS, PREVIEW_BOX_HEIGHT, PREVIEW_DISPLAY_WIDTH, PREVIEW_FLYOUT_CLOSE_DELAY, PREVIEW_MIN_RENDER_WIDTH, PREVIEW_RENDER_WIDTH, RECENT_LIMIT, SEARCH_DEBOUNCE} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/constants.js';
 import {beginGrabCursor, endGrabCursor, ghostState, moveGhost, renderDragGhost, setCustomDragImage} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/drag-ghost.js';
-import {dropOnZone, findDropZone, libraryDragData} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/drop-target.js';
+import {createLibraryDropController, dropOnZone, libraryDragData} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/drop-target.js';
+import {velocityScrollSpeed} from '@webconsulting/visual-editor-enhancements/Shared/drop-zone-targeting.js';
 import {compactPreview, contentHeight, fitThumbnail, hideAdminPanel} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/preview-frame.js';
 import {PreviewLoader} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/preview-loader.js';
 import {fallbackSearchResult, fetchServerSearch, visibleItems} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/search.js';
 import {offeredGroups} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/filter.js';
 import {styles} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library/styles.js';
+
+/** Minimum pointer travel (px) before a press on the enlarged preview starts a drag. */
+const PREVIEW_DRAG_THRESHOLD_PX = 6;
 
 /**
  * Element library side panel: a browsable, filterable catalog of all content
@@ -31,6 +34,8 @@ import {styles} from '@webconsulting/visual-editor-enhancements/Frontend/compone
  * @extends {HTMLElement}
  */
 export class VeElementLibrary extends LitElement {
+  #ownsDrag = false;
+
   static properties = {
     open: {type: Boolean, state: true, attribute: false},
     collapsed: {type: Boolean, state: true, attribute: false},
@@ -71,9 +76,19 @@ export class VeElementLibrary extends LitElement {
     this.draggingCType = '';
     this.dragging = false;
     this.activeDragData = null;
-    this.hoveredDropZone = null;
+    this.dropController = createLibraryDropController({
+      onClearPointer: () => {
+        this.dragScrollPointer = null;
+      },
+    });
+    this.pendingPreviewDrag = null;
     this.previewPointerId = null;
+    this.dragPointerTarget = null;
     this.previewDragGhost = null;
+    this.dragScrollFrame = 0;
+    this.dragScrollLastTime = 0;
+    this.dragScrollPointer = null;
+    this.drawerReturnFocus = null;
     // 1 = compact list beside one docked preview pane, 3 = thumbnail grid with
     // an overlay preview. The panel width follows from the column count.
     this.columns = elementLibraryColumns();
@@ -85,6 +100,21 @@ export class VeElementLibrary extends LitElement {
     this.onDragInProgressChange = this.#onDragInProgressChange.bind(this);
     this.onLibraryDragOver = this.#onLibraryDragOver.bind(this);
     this.onLibraryDrop = this.#onLibraryDrop.bind(this);
+    this.onLibraryDragEnd = () => {
+      if (this.#ownsDrag) {
+        this.cancelActiveDrag();
+      }
+    };
+    this.onWindowBlur = () => {
+      if (this.#ownsDrag || this.pendingPreviewDrag !== null) {
+        this.cancelActiveDrag();
+      }
+    };
+    this.onPreviewLostPointerCapture = () => {
+      if (this.previewPointerId !== null) {
+        this.cancelActiveDrag();
+      }
+    };
     this.onPreviewPointerMove = this.#onPreviewPointerMove.bind(this);
     this.onPreviewPointerUp = this.#onPreviewPointerUp.bind(this);
     this.onPreviewPointerCancel = this.#onPreviewPointerCancel.bind(this);
@@ -93,15 +123,37 @@ export class VeElementLibrary extends LitElement {
     };
     this.previewReturnFocus = null;
     this.onKeyDown = (event) => {
-      if (!this.previewItem || this.columns === 1) {
+      if (event.defaultPrevented) {
         return;
       }
-      if (event.key === 'Escape') {
-        this.#closePreview();
-      } else if (event.key === 'Tab') {
-        // The preview dialog is modal and its only control is the close button.
+      if (event.key === 'Escape' && (this.#ownsDrag || this.pendingPreviewDrag !== null)) {
         event.preventDefault();
-        this.shadowRoot?.querySelector('.previewClose')?.focus();
+        event.stopPropagation();
+        this.cancelActiveDrag();
+        return;
+      }
+      if (this.previewItem && this.columns > 1) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          this.#closePreview();
+        } else if (event.key === 'Tab') {
+          // The preview dialog is modal and its only control is the close button.
+          event.preventDefault();
+          this.shadowRoot?.querySelector('.previewClose')?.focus();
+        }
+        return;
+      }
+      if (this.open && event.key === 'Escape') {
+        const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+        const inEditable = path.some((node) => node instanceof Element && node.localName.startsWith('ve-editable-'));
+        const inLibrary = path.includes(this) || this.matches(':focus-within');
+        const chooserOpen = !!document.querySelector('ve-field-chooser')?.open;
+        if (!inEditable && (inLibrary || !chooserOpen)) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closePanel({restoreFocus: true});
+        }
       }
     };
   }
@@ -112,7 +164,7 @@ export class VeElementLibrary extends LitElement {
     elementLibraryRecent.addEventListener('change', this.onRecentChange);
     window.addEventListener('keydown', this.onKeyDown);
     if (elementLibraryOpen.get()) {
-      this.openPanel();
+      this.openPanel({focus: false});
     }
   }
 
@@ -121,17 +173,25 @@ export class VeElementLibrary extends LitElement {
     elementLibraryRecent.removeEventListener('change', this.onRecentChange);
     window.removeEventListener('keydown', this.onKeyDown);
     this.#cancelClosePreview();
-    this.#stopLibraryDropCapture();
+    this.cancelActiveDrag();
     clearTimeout(this.searchDebounce);
     this.observer?.disconnect();
     super.disconnectedCallback();
   }
 
   toggle() {
-    this.open ? this.closePanel() : this.openPanel();
+    this.open ? this.closePanel({restoreFocus: true}) : this.openPanel();
   }
 
-  openPanel() {
+  openPanel({focus = true} = {}) {
+    if (!this.open) {
+      this.drawerReturnFocus = deepActiveElement();
+    }
+    // Coordinate with docked field chooser / entries inspector so drawers never stack.
+    const chooser = document.querySelector('ve-field-chooser');
+    if (chooser?.open && chooser.docked) {
+      chooser.close();
+    }
     this.open = true;
     elementLibraryOpen.set(true);
     this.dispatchEvent(new CustomEvent('ve-library-toggle', {detail: {open: true}, bubbles: true, composed: true}));
@@ -140,13 +200,23 @@ export class VeElementLibrary extends LitElement {
     } else if (this.searchTerm.trim() !== '') {
       this.#scheduleSearch();
     }
+    if (focus) {
+      this.updateComplete.then(() => this.shadowRoot?.querySelector('.search')?.focus({preventScroll: true}));
+    }
   }
 
-  closePanel() {
+  closePanel({restoreFocus = false} = {}) {
     this.#closePreview();
     this.open = false;
     elementLibraryOpen.set(false);
     this.dispatchEvent(new CustomEvent('ve-library-toggle', {detail: {open: false}, bubbles: true, composed: true}));
+    if (restoreFocus) {
+      const target = this.drawerReturnFocus?.isConnected
+        ? this.drawerReturnFocus
+        : document.querySelector('ve-element-library-button')?.shadowRoot?.querySelector('.fab');
+      target?.focus?.({preventScroll: true});
+    }
+    this.drawerReturnFocus = null;
   }
 
   async #load() {
@@ -259,44 +329,76 @@ export class VeElementLibrary extends LitElement {
    * @param {Object} item
    */
   #startDrag(event, item) {
+    this.cancelActiveDrag();
     const data = libraryDragData(item);
     event.dataTransfer.effectAllowed = 'copyMove';
     event.dataTransfer.clearData();
     event.dataTransfer.setData('text/ve-drag', JSON.stringify(data));
     setCustomDragImage(event, item);
+    this.#ownsDrag = true;
     this.draggingCType = item.cType;
     this.activeDragData = data;
     dragInProgressStore.value = data;
     this.#startLibraryDropCapture();
+    this.#startDragAutoScroll(event.clientX, event.clientY);
     // Remembered as recently used the moment it is picked up: tracking the
     // actual drop via dragend's dropEffect proved unreliable across the VE drop
     // pipeline, and "you reached for it" is the signal the core wizard's
     // recently-used list captures too.
     this.#recordRecent(item.cType);
-    initVelocityScroll(event);
   }
 
   #endDrag() {
+    this.cancelActiveDrag();
+  }
+
+  /**
+   * Single idempotent cancellation & teardown path for any library-owned drag
+   * (HTML5 drag, active preview pointer drag, or pending pointer threshold).
+   * Only clears `dragInProgressStore` when this component owns the drag.
+   */
+  cancelActiveDrag() {
+    this.pendingPreviewDrag = null;
+    if (this.dragPointerTarget) {
+      this.dragPointerTarget.removeEventListener('lostpointercapture', this.onPreviewLostPointerCapture);
+      if (this.previewPointerId !== null) {
+        try {
+          if (this.dragPointerTarget.hasPointerCapture?.(this.previewPointerId)) {
+            this.dragPointerTarget.releasePointerCapture(this.previewPointerId);
+          }
+        } catch {
+          // pointer capture already released
+        }
+      }
+      this.dragPointerTarget = null;
+    }
     this.draggingCType = '';
     this.#stopLibraryDropCapture();
-    dragInProgressStore.value = false;
+    const owned = this.#ownsDrag;
+    this.#ownsDrag = false;
+    if (owned && dragInProgressStore.value) {
+      dragInProgressStore.value = false;
+    }
   }
 
   #startLibraryDropCapture() {
+    this.dropController.start();
     document.addEventListener('dragover', this.onLibraryDragOver, true);
     document.addEventListener('drop', this.onLibraryDrop, true);
+    window.addEventListener('dragend', this.onLibraryDragEnd, true);
+    window.addEventListener('blur', this.onWindowBlur);
   }
 
   #stopLibraryDropCapture() {
     document.removeEventListener('dragover', this.onLibraryDragOver, true);
     document.removeEventListener('drop', this.onLibraryDrop, true);
+    window.removeEventListener('dragend', this.onLibraryDragEnd, true);
+    window.removeEventListener('blur', this.onWindowBlur);
     document.removeEventListener('pointermove', this.onPreviewPointerMove, true);
     document.removeEventListener('pointerup', this.onPreviewPointerUp, true);
     document.removeEventListener('pointercancel', this.onPreviewPointerCancel, true);
-    if (this.hoveredDropZone) {
-      this.hoveredDropZone.isDragHovering = false;
-      this.hoveredDropZone = null;
-    }
+    this.#stopDragAutoScroll();
+    this.dropController.stop();
     this.#removePreviewDragGhost();
     this.activeDragData = null;
     this.previewPointerId = null;
@@ -307,9 +409,8 @@ export class VeElementLibrary extends LitElement {
     if (!data?.libraryMode) {
       return;
     }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-    this.#updateHoveredDropZone(event.clientX, event.clientY, event);
+    this.dragScrollPointer = {x: event.clientX, y: event.clientY};
+    this.dropController.update(event.clientX, event.clientY, event);
   }
 
   async #onLibraryDrop(event) {
@@ -317,23 +418,20 @@ export class VeElementLibrary extends LitElement {
     if (!data?.libraryMode) {
       return;
     }
-    const dropZone = findDropZone(event.clientX, event.clientY) || this.hoveredDropZone;
+    const dropZone = this.dropController.resolveDropTarget(event.clientX, event.clientY);
+    event.preventDefault();
+    event.stopPropagation();
+    this.cancelActiveDrag();
     if (!dropZone) {
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
-    try {
-      await dropOnZone(dropZone, data);
-    } finally {
-      this.#endDrag();
-    }
+    await dropOnZone(dropZone, data);
   }
 
   /**
    * The enlarged preview is dragged with pointer events (no HTML5 drag, so the
-   * overlay can stay mounted); a chip follows the pointer and the drop zones
-   * are hit-tested by geometry.
+   * overlay can stay mounted). A press only activates the drag once pointer
+   * movement exceeds PREVIEW_DRAG_THRESHOLD_PX, so a plain click never inserts.
    */
   #startPreviewPointerDrag(event, item) {
     if (event.button !== 0) {
@@ -341,72 +439,142 @@ export class VeElementLibrary extends LitElement {
     }
     event.preventDefault();
     event.stopPropagation();
-    event.currentTarget?.setPointerCapture?.(event.pointerId);
+    this.cancelActiveDrag();
+    this.pendingPreviewDrag = {
+      pointerId: event.pointerId,
+      item,
+      startX: event.clientX,
+      startY: event.clientY,
+      target: event.currentTarget,
+    };
+    document.addEventListener('pointermove', this.onPreviewPointerMove, true);
+    document.addEventListener('pointerup', this.onPreviewPointerUp, true);
+    document.addEventListener('pointercancel', this.onPreviewPointerCancel, true);
+    window.addEventListener('blur', this.onWindowBlur);
+  }
+
+  #activatePreviewPointerDrag(pending, event) {
+    const {item, pointerId, target} = pending;
+    this.pendingPreviewDrag = null;
+    this.previewPointerId = pointerId;
+    this.dragPointerTarget = target;
+    try {
+      target?.setPointerCapture?.(pointerId);
+    } catch {
+      // ignore if pointer is already released or synthetic
+    }
+    target?.addEventListener?.('lostpointercapture', this.onPreviewLostPointerCapture);
     const data = libraryDragData(item);
-    this.previewPointerId = event.pointerId;
+    this.#ownsDrag = true;
     this.activeDragData = data;
     this.draggingCType = item.cType;
     dragInProgressStore.value = data;
     this.previewDragGhost = ghostState(item, event.clientX, event.clientY);
     beginGrabCursor();
     this.#startLibraryDropCapture();
-    document.addEventListener('pointermove', this.onPreviewPointerMove, true);
-    document.addEventListener('pointerup', this.onPreviewPointerUp, true);
-    document.addEventListener('pointercancel', this.onPreviewPointerCancel, true);
+    this.#startDragAutoScroll(event.clientX, event.clientY);
     this.#recordRecent(item.cType);
   }
 
+  #startDragAutoScroll(x, y) {
+    this.#stopDragAutoScroll();
+    this.dragScrollPointer = {x, y};
+    this.dragScrollLastTime = performance.now();
+    const tick = (now) => {
+      if (!this.#ownsDrag) {
+        this.dragScrollFrame = 0;
+        return;
+      }
+      const pointer = this.dragScrollPointer;
+      const dt = Math.min(0.1, Math.max(0, (now - this.dragScrollLastTime) / 1000));
+      this.dragScrollLastTime = now;
+      if (pointer && dt > 0) {
+        const {vx, vy} = velocityScrollSpeed(
+          pointer.x,
+          pointer.y,
+          window.innerWidth,
+          window.innerHeight,
+        );
+        const scroller = document.scrollingElement;
+        if (scroller && (vx !== 0 || vy !== 0)) {
+          const prevTop = scroller.scrollTop;
+          const prevLeft = scroller.scrollLeft;
+          const maxTop = Math.max(0, scroller.scrollHeight - window.innerHeight);
+          const maxLeft = Math.max(0, scroller.scrollWidth - window.innerWidth);
+          const oldBehavior = scroller.style.scrollBehavior;
+          scroller.style.scrollBehavior = 'auto';
+          scroller.scrollTop = Math.max(0, Math.min(maxTop, prevTop + vy * dt));
+          scroller.scrollLeft = Math.max(0, Math.min(maxLeft, prevLeft + vx * dt));
+          scroller.style.scrollBehavior = oldBehavior;
+          if ((scroller.scrollTop !== prevTop || scroller.scrollLeft !== prevLeft) && this.previewPointerId !== null) {
+            const dropZone = this.dropController.update(pointer.x, pointer.y);
+            this.#movePreviewDragGhost(pointer.x, pointer.y, !!dropZone);
+          }
+        }
+      }
+      this.dragScrollFrame = requestAnimationFrame(tick);
+    };
+    this.dragScrollFrame = requestAnimationFrame(tick);
+  }
+
+  #stopDragAutoScroll() {
+    if (this.dragScrollFrame) {
+      cancelAnimationFrame(this.dragScrollFrame);
+      this.dragScrollFrame = 0;
+    }
+    this.dragScrollPointer = null;
+  }
+
   #onPreviewPointerMove(event) {
+    if (this.pendingPreviewDrag && this.pendingPreviewDrag.pointerId === event.pointerId) {
+      const distance = Math.hypot(
+        event.clientX - this.pendingPreviewDrag.startX,
+        event.clientY - this.pendingPreviewDrag.startY,
+      );
+      if (distance < PREVIEW_DRAG_THRESHOLD_PX) {
+        return;
+      }
+      event.preventDefault();
+      this.#activatePreviewPointerDrag(this.pendingPreviewDrag, event);
+      const dropZone = this.dropController.update(event.clientX, event.clientY);
+      this.#movePreviewDragGhost(event.clientX, event.clientY, !!dropZone);
+      return;
+    }
     if (this.previewPointerId !== event.pointerId) {
       return;
     }
     event.preventDefault();
-    const dropZone = this.#updateHoveredDropZone(event.clientX, event.clientY);
+    this.dragScrollPointer = {x: event.clientX, y: event.clientY};
+    const dropZone = this.dropController.update(event.clientX, event.clientY);
     this.#movePreviewDragGhost(event.clientX, event.clientY, !!dropZone);
   }
 
   async #onPreviewPointerUp(event) {
+    if (this.pendingPreviewDrag && this.pendingPreviewDrag.pointerId === event.pointerId) {
+      // Plain click before crossing movement threshold: tear down without inserting.
+      this.cancelActiveDrag();
+      return;
+    }
     if (this.previewPointerId !== event.pointerId) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
-    const data = this.activeDragData || dragInProgressStore.value;
-    const dropZone = findDropZone(event.clientX, event.clientY) || this.hoveredDropZone;
+    const data = this.activeDragData;
+    const dropZone = this.dropController.resolveDropTarget(event.clientX, event.clientY);
     this.#movePreviewDragGhost(event.clientX, event.clientY, !!dropZone);
-    try {
-      if (data?.libraryMode && dropZone) {
-        await dropOnZone(dropZone, data);
-      }
-    } finally {
-      this.#endDrag();
+    this.cancelActiveDrag();
+    if (data?.libraryMode && dropZone) {
+      await dropOnZone(dropZone, data);
     }
   }
 
   #onPreviewPointerCancel(event) {
-    if (this.previewPointerId !== event.pointerId) {
+    if (this.pendingPreviewDrag?.pointerId !== event.pointerId && this.previewPointerId !== event.pointerId) {
       return;
     }
     event.preventDefault();
-    this.#endDrag();
-  }
-
-  #updateHoveredDropZone(x, y, dragEvent = null) {
-    const dropZone = findDropZone(x, y);
-    if (this.hoveredDropZone && this.hoveredDropZone !== dropZone) {
-      this.hoveredDropZone.isDragHovering = false;
-    }
-    if (!dropZone) {
-      this.hoveredDropZone = null;
-      return null;
-    }
-    this.hoveredDropZone = dropZone;
-    if (dragEvent) {
-      dropZone._dragOver(dragEvent);
-    } else {
-      dropZone.isDragHovering = true;
-    }
-    return dropZone;
+    this.cancelActiveDrag();
   }
 
   #movePreviewDragGhost(x, y, canDrop) {
@@ -846,13 +1014,12 @@ export class VeElementLibrary extends LitElement {
       </div>`;
 
     if (isModal) {
-      // The iframe is pointer-events:none, so a click anywhere in the overlay
-      // (backdrop or chrome) falls through to here and closes it; ✕ and Escape
-      // close it too.
+      // Close only when clicking the backdrop itself so clicking or selecting
+      // description text inside the dialog never dismisses the preview.
       return html`
         <div class="previewModal ${this.dragging ? 'dragging' : ''}" part="preview"
              role="dialog" aria-modal="true" aria-label="${previewLabel}: ${item.title}"
-             @click="${this.#closePreview}">
+             @click="${(event) => { if (event.target === event.currentTarget) { this.#closePreview(); } }}">
           ${inner}
         </div>`;
     }
@@ -906,11 +1073,24 @@ export class VeElementLibrary extends LitElement {
       event.stopPropagation();
       this.#openPreview(item);
     };
+    const onCardKeyDown = (event) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (item.previewUrl && !this.draggingCType) {
+          event.preventDefault();
+          this.#openPreview(item);
+        }
+      }
+    };
     return html`
       <div
         class=${classMap({card: true, 'is-dragging': this.draggingCType === item.cType})}
         data-ctype="${item.cType}"
         draggable="true"
+        tabindex="0"
+        @keydown="${onCardKeyDown}"
         @dragstart="${(event) => this.#startDrag(event, item)}"
         @dragend="${this.#endDrag}"
       >
@@ -960,6 +1140,14 @@ export class VeElementLibrary extends LitElement {
 }
 
 const dragHintLabel = () => lll('frontend.library.dragHint') || 'Drag onto the page';
+
+function deepActiveElement() {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
 
 customElements.define('ve-element-library', VeElementLibrary);
 

@@ -2,10 +2,17 @@ import Modal from '@typo3/backend/modal.js';
 import Notification from '@typo3/backend/notification.js';
 import {FormEngineLinkBrowserSetLinkEvent} from '@typo3/backend/event/form-engine-link-browser-set-link-event.js';
 import {onMessage, sendMessage} from '@typo3/visual-editor/Shared/iframe-messaging';
+import {initializeLibrarySaveLock} from '@webconsulting/visual-editor-enhancements/Backend/save-lock.js';
 import {resolveTheme} from '@webconsulting/visual-editor-enhancements/Shared/theme-bridge.js';
+
+initializeLibrarySaveLock();
 
 onMessage('contentElementAdded', (feedback) => {
   Notification.success(feedback?.title || 'Content added', feedback?.message || '');
+});
+
+onMessage('libraryDropBlocked', (feedback) => {
+  Notification.warning(feedback?.title || 'Cannot add content', feedback?.message || '');
 });
 
 onMessage('openLinkBrowser', (data) => {

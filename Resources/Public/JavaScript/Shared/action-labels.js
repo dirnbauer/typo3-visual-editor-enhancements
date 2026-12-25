@@ -19,6 +19,7 @@
 export const VENDOR_SHORT_KEYS = Object.freeze({
   'frontend.editContentElement': 'edit',
   'frontend.showContentElement': 'show',
+  'frontend.hideContentElement': 'hide',
   'frontend.deleteContentElement': 'delete',
   'frontend.addContentElementButton': 'add',
 });

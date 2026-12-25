@@ -4,7 +4,25 @@ import {viewportSize} from '@webconsulting/visual-editor-enhancements/Shared/dom
 import {railPlacement} from '@webconsulting/visual-editor-enhancements/Shared/row-actions.js';
 import {themeTokens} from '@webconsulting/visual-editor-enhancements/Shared/theme.js';
 import {installOwnLabelBar} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-labels.js';
+import {isDraggingNow, onDragStateChange} from '@webconsulting/visual-editor-enhancements/Frontend/drag-state.js';
 import {actionLabelMode} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
+
+/**
+ * Ancestors that clip the entry (sliders, scroll areas). Collected once per
+ * showFor() call so the 60fps tracking loop only reads getBoundingClientRect().
+ * @param {Element} node
+ * @return {Element[]}
+ */
+function findClippingAncestors(node) {
+  const ancestors = [];
+  for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (/(hidden|clip|auto|scroll)/.test(`${style.overflowX} ${style.overflowY}`)) {
+      ancestors.push(parent);
+    }
+  }
+  return ancestors;
+}
 
 /**
  * The on-page row toolbar ("rail") of a collection entry: a body-level
@@ -51,8 +69,10 @@ export class VeRowActions extends LitElement {
     this.statusKind = 'info';
     /** @type {Element|null} the entry's primary rendering */
     this.target = null;
-    /** @type {(() => Array<DOMRect>)|null} clip boxes of the target's clipping ancestors */
+    /** @type {(() => Array<DOMRect>)|null} optional custom clip boxes */
     this.clips = null;
+    /** @type {Element[]|null} cached clipping ancestors of this.target */
+    this.clipAncestors = null;
     /** @type {(() => void)|null} Escape: back to the entry */
     this.onEscape = null;
     this.hideTimer = 0;
@@ -61,9 +81,21 @@ export class VeRowActions extends LitElement {
     this.engaged = {pointer: false, focus: false};
     this.lastRect = '';
     this.statusAnchor = null;
+    this.unsubscribeDrag = null;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribeDrag = onDragStateChange((dragging) => {
+      if (dragging) {
+        this.hideNow();
+      }
+    });
   }
 
   disconnectedCallback() {
+    this.unsubscribeDrag?.();
+    this.unsubscribeDrag = null;
     this.hideNow();
     super.disconnectedCallback();
   }
@@ -74,14 +106,23 @@ export class VeRowActions extends LitElement {
    * @param {{items: RailItem[], label: string, clips?: () => Array<DOMRect>, onEscape?: () => void}} options
    */
   showFor(target, {items, label, clips = null, onEscape = null}) {
+    if (isDraggingNow()) {
+      return;
+    }
     this.#cancelHide();
-    if (this.target !== target) {
+    const changedTarget = this.target !== target;
+    if (changedTarget) {
       this.target?.removeAttribute('data-ve-item-current');
     }
     this.target = target;
     this.items = items;
     this.label = label;
     this.clips = clips;
+    if (clips) {
+      this.clipAncestors = null;
+    } else if (changedTarget || this.clipAncestors === null) {
+      this.clipAncestors = findClippingAncestors(target);
+    }
     this.onEscape = onEscape;
     this.lastRect = '';
     this.visible = true;
@@ -110,6 +151,7 @@ export class VeRowActions extends LitElement {
     this.engaged = {pointer: false, focus: false};
     this.target?.removeAttribute('data-ve-item-current');
     this.target = null;
+    this.clipAncestors = null;
   }
 
   /**
@@ -163,7 +205,9 @@ export class VeRowActions extends LitElement {
     const bar = this.renderRoot.querySelector('.bar');
     if (!bar || !this.target) { return; }
     const own = this.target.getBoundingClientRect();
-    const clips = this.clips?.() ?? [];
+    const clips = this.clips
+      ? this.clips()
+      : (this.clipAncestors ?? []).filter((node) => node.isConnected).map((node) => node.getBoundingClientRect());
     let rect = own;
     for (const clip of clips) {
       rect = {top: Math.max(rect.top, clip.top), left: Math.max(rect.left, clip.left),
@@ -275,14 +319,14 @@ export class VeRowActions extends LitElement {
     :host {
       position: fixed;
       inset: 0 auto auto 0;
-      z-index: 100001;
+      z-index: 1000101;
       width: 0;
       height: 0;
     }
 
-    /* The Visual Editor's action-bar look (its .action-bar/.button rules):
-       the toolbar belongs to the same family of on-page chrome. #d9d9d9 on
-       #171717 = 12.7:1, on the #212121 hover = 11.4:1. */
+    /* Follows the Visual Editor's --ve-button-* / --ve-accent theme tokens
+       (with Shared/theme.js fallbacks when editable.css is not loaded), so the
+       row toolbar matches the content element's action bar in light and dark. */
     .bar {
       position: fixed;
       display: flex;
@@ -290,10 +334,11 @@ export class VeRowActions extends LitElement {
       gap: 2px;
       box-sizing: border-box;
       padding: 4px;
-      border: 1px solid #d9d9d9;
-      border-radius: 6px;
-      background: #171717;
-      color: #d9d9d9;
+      border: 1px solid var(--ve-button-border-color, var(--ve-border));
+      border-radius: var(--ve-button-radius, var(--ve-radius));
+      background: var(--ve-button-bg, var(--ve-surface-raised));
+      color: var(--ve-button-color, var(--ve-text));
+      box-shadow: var(--ve-shadow);
       font-family: var(--ve-font-family);
       font-size: 14px;
       line-height: 1;
@@ -318,28 +363,28 @@ export class VeRowActions extends LitElement {
       margin: 0;
       padding: 0.2em 0.45em;
       border: 1px solid transparent;
-      border-radius: 0.2em;
+      border-radius: max(2px, calc(var(--ve-button-radius, var(--ve-radius)) - 2px));
       background: transparent;
-      color: #d9d9d9;
+      color: var(--ve-button-color, var(--ve-text));
       font: inherit;
       cursor: pointer;
-      transition: border 0.2s;
+      transition: border-color 0.2s, background-color 0.2s;
     }
 
     .button svg { width: 15px; height: 15px; }
 
     .button:hover:not([aria-disabled="true"]),
     .button:focus-visible {
-      border-color: #d9d9d9;
-      background-color: #212121;
+      border-color: var(--ve-button-border-color, var(--ve-border));
+      background-color: var(--ve-button-hover-bg, var(--ve-hover));
     }
 
     .button:focus-visible {
-      outline: 2px solid #5432fe;
+      outline: 2px solid var(--ve-accent, var(--ve-focus));
       outline-offset: 2px;
     }
 
-    .button[role="switch"][aria-checked="false"] { color: #a3a3a3; }
+    .button[role="switch"][aria-checked="false"] { color: var(--ve-text-muted); }
 
     .status {
       position: fixed;

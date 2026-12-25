@@ -15,6 +15,7 @@ import {effectiveHidden, markEntries, setActiveEntry, trackEntryMarks} from '@we
 import {highlightRow, joinChildren, onPageRow, rowsOf} from '@webconsulting/visual-editor-enhancements/Frontend/collection-rows.js';
 import {activeChildren, renderCollection, rovingItems, setRoving} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser/collections.js';
 import {styles} from '@webconsulting/visual-editor-enhancements/Frontend/components/ve-field-chooser/styles.js';
+import {isDraggingNow, onDragStateChange} from '@webconsulting/visual-editor-enhancements/Frontend/drag-state.js';
 
 /** After this long without an answer the panel says the server is slow. */
 export const SLOW_MS = 2000;
@@ -60,6 +61,7 @@ export class VeFieldChooser extends LitElement {
     scopeFields: {type: Array, state: true, attribute: false},
     scopeLabel: {type: String, state: true, attribute: false},
     pageRow: {type: String, state: true, attribute: false},
+    dragging: {type: Boolean, state: true, attribute: false},
   };
 
   constructor() {
@@ -98,6 +100,8 @@ export class VeFieldChooser extends LitElement {
     this.createdUid = null;
     /** f:mark.item row under the pointer on the page ("<table>:<uid>"), mirrored on its inspector row. */
     this.pageRow = '';
+    this.dragging = isDraggingNow();
+    this.unsubscribeDrag = null;
     this.untrackMarks = null;
     this.unwatchPageRows = null;
     // Collapsed category nodes (uids); collapsing is purely visual - checked
@@ -147,9 +151,9 @@ export class VeFieldChooser extends LitElement {
         return;
       }
       // The entries inspector stays open while the editor works on the page
-      // (types into the new entry, clicks another row): it closes on Escape,
-      // its close button, its trigger or another element's panel trigger.
-      if (this.rootView === 'entries') {
+      // (types into the new entry, clicks another row) - both when opened
+      // directly and when navigated into from Field settings.
+      if (this.rootView === 'entries' || this.view === 'entries') {
         return;
       }
       // Chooser buttons toggle/re-anchor via their own click handler; closing
@@ -161,7 +165,16 @@ export class VeFieldChooser extends LitElement {
     };
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribeDrag = onDragStateChange((dragging) => {
+      this.dragging = dragging;
+    });
+  }
+
   disconnectedCallback() {
+    this.unsubscribeDrag?.();
+    this.unsubscribeDrag = null;
     this.#stopListening();
     super.disconnectedCallback();
   }
@@ -192,6 +205,12 @@ export class VeFieldChooser extends LitElement {
       this.anchorRect = anchorRect;
       this.layout = view === 'entries' ? entriesLayout() : 'popover';
       this.docked = this.layout === 'inspector' || this.layout === 'tray';
+      if (this.docked) {
+        const library = document.querySelector('ve-element-library');
+        if (library?.open) {
+          library.closePanel();
+        }
+      }
       this.rootView = view;
       this.message = message;
       this.createdUid = null;
@@ -286,10 +305,13 @@ export class VeFieldChooser extends LitElement {
    * following its element.
    */
   #rebindTrigger() {
-    if (!this.open || this.rootView !== 'entries' || !this.trigger || this.trigger.isConnected) {
+    if (!this.open || (this.rootView !== 'entries' && this.view !== 'entries') || !this.trigger || this.trigger.isConnected) {
       return;
     }
-    const replacement = this.#wrapper()?.shadowRoot?.querySelector('[data-ve-enhancement="inline-records"]');
+    const selector = this.rootView === 'entries'
+      ? '[data-ve-enhancement="inline-records"]'
+      : '[data-ve-enhancement="field-chooser"]';
+    const replacement = this.#wrapper()?.shadowRoot?.querySelector(selector);
     if (!replacement) {
       return;
     }
@@ -506,7 +528,7 @@ export class VeFieldChooser extends LitElement {
     const useTabs = tabs.length > 1;
     const activeTab = useTabs ? Math.min(this.activeTab, tabs.length - 1) : 0;
     return html`
-      <div class="popover ${this.layout === 'inspector' ? 'isDrawer' : ''} ${this.layout === 'tray' ? 'isTray' : ''} ${this.layout === 'anchored' ? 'isAnchored' : ''}" data-layout=${this.layout} style="${this.popoverStyle}" role="dialog" aria-label="${title}" tabindex="-1">
+      <div class="popover ${this.layout === 'inspector' ? 'isDrawer' : ''} ${this.layout === 'tray' ? 'isTray' : ''} ${this.layout === 'anchored' ? 'isAnchored' : ''} ${this.dragging ? 'isDragging' : ''}" data-layout=${this.layout} style="${this.popoverStyle}" role="dialog" aria-label="${title}" tabindex="-1">
         <header class="header">
           ${this.history.length ? html`<button type="button" class="closeButton" aria-label=${inlineLabel('back')} title="" data-ve-balloon @click=${() => this.#back()}>←</button>` : ''}
           <div class="heading">

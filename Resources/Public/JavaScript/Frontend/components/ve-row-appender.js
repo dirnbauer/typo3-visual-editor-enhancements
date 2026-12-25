@@ -4,6 +4,7 @@ import {viewportSize} from '@webconsulting/visual-editor-enhancements/Shared/dom
 import {addEntryIconSvg} from '@webconsulting/visual-editor-enhancements/Shared/icons.js';
 import {appenderPlacement, stackPlacements} from '@webconsulting/visual-editor-enhancements/Shared/row-actions.js';
 import {themeTokens} from '@webconsulting/visual-editor-enhancements/Shared/theme.js';
+import {isDraggingNow, onDragStateChange} from '@webconsulting/visual-editor-enhancements/Frontend/drag-state.js';
 
 /**
  * The on-page "Add <entry>" buttons of a content element's collections: one
@@ -40,9 +41,21 @@ export class VeRowAppender extends LitElement {
     this.lastLayout = '';
     /** @type {(() => boolean)|null} keeps the buttons while it says so (the row toolbar of the same element is in use) */
     this.keepAlive = null;
+    this.unsubscribeDrag = null;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.unsubscribeDrag = onDragStateChange((dragging) => {
+      if (dragging) {
+        this.hideNow();
+      }
+    });
   }
 
   disconnectedCallback() {
+    this.unsubscribeDrag?.();
+    this.unsubscribeDrag = null;
     this.hideNow();
     super.disconnectedCallback();
   }
@@ -52,6 +65,9 @@ export class VeRowAppender extends LitElement {
    * @param {AppenderItem[]} items
    */
   showFor(owner, items) {
+    if (isDraggingNow()) {
+      return;
+    }
     this.#cancelHide();
     this.owner = owner;
     this.items = items;
@@ -180,7 +196,7 @@ export class VeRowAppender extends LitElement {
     :host {
       position: fixed;
       inset: 0 auto auto 0;
-      z-index: 100000;
+      z-index: 1000100;
       width: 0;
       height: 0;
     }

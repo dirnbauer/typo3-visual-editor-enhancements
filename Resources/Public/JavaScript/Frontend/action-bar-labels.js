@@ -22,7 +22,7 @@ import {shortVendorLabel} from '@webconsulting/visual-editor-enhancements/Shared
  * on the labels keeps the whole bar the vendor's drag handle.
  */
 
-/** @type {Map<string, CSSStyleSheet>} label mode -> the one shared sheet of that mode */
+/** @type {Map<string, CSSStyleSheet>} cache key -> the one shared sheet */
 const sharedSheets = new Map();
 /** @type {WeakSet<Element>} bars whose pointer/focus/click state is wired */
 const wiredBars = new WeakSet();
@@ -34,15 +34,44 @@ const pinned = new WeakMap();
 const pointerInside = new WeakSet();
 
 /**
+ * Feature-detects Visual Editor 1.13+ where `.action-bar` applies
+ * `--auto-no-overlap-padding` via `margin-bottom` / `margin-top` instead of
+ * `padding-bottom`.
+ * @param {ShadowRoot} root
+ * @return {boolean}
+ */
+function usesMarginNoOverlap(root) {
+  const own = new Set(sharedSheets.values());
+  for (const adopted of root.adoptedStyleSheets ?? []) {
+    if (own.has(adopted)) {
+      continue;
+    }
+    try {
+      for (const rule of adopted.cssRules) {
+        const text = rule.cssText ?? '';
+        if (text.includes('--auto-no-overlap-padding') && /margin(?:-(?:top|bottom))?\s*:/.test(text)) {
+          return true;
+        }
+      }
+    } catch {
+      // ignore unreadable stylesheets
+    }
+  }
+  return false;
+}
+
+/**
  * @param {string} mode
+ * @param {boolean} marginNoOverlap
  * @return {CSSStyleSheet}
  */
-function sheet(mode) {
-  let modeSheet = sharedSheets.get(mode);
+function sheet(mode, marginNoOverlap = false) {
+  const key = `${mode}:${marginNoOverlap ? 'margin' : 'padding'}`;
+  let modeSheet = sharedSheets.get(key);
   if (modeSheet === undefined) {
     modeSheet = new CSSStyleSheet();
-    modeSheet.replaceSync(buildActionBarLabelCss(mode));
-    sharedSheets.set(mode, modeSheet);
+    modeSheet.replaceSync(buildActionBarLabelCss(mode, {marginNoOverlap}));
+    sharedSheets.set(key, modeSheet);
   }
   return modeSheet;
 }
@@ -215,7 +244,7 @@ function applyShortLabels(bar, mode) {
  */
 export function installOwnLabelBar(root, bar) {
   const mode = actionLabelMode();
-  const labelSheet = sheet(mode);
+  const labelSheet = sheet(mode, false);
   if (!root.adoptedStyleSheets.includes(labelSheet)) {
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, labelSheet];
   }
@@ -241,7 +270,7 @@ export function installActionBarLabels(element) {
   }
   const vendorLabels = vendorRendersLabels(bar);
   const mode = vendorLabels ? VENDOR_LABEL_MODE : actionLabelMode();
-  const labelSheet = sheet(mode);
+  const labelSheet = sheet(mode, usesMarginNoOverlap(root));
   if (!root.adoptedStyleSheets.includes(labelSheet)) {
     // One of our sheets per root: drop another mode's (the vendor started
     // rendering labels after the first pass).

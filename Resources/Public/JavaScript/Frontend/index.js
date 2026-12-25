@@ -6,6 +6,7 @@ import {injectFieldChooserAction, injectInlineRecordsAction, makeButton} from '@
 import {installActionBarLabels} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-labels.js';
 import {installIconBalloons} from '@webconsulting/visual-editor-enhancements/Frontend/icon-balloon.js';
 import {installActionBarPlacement} from '@webconsulting/visual-editor-enhancements/Frontend/action-bar-placement.js';
+import {installDropZoneVisibility} from '@webconsulting/visual-editor-enhancements/Frontend/drop-zone-visibility.js';
 import {preloadWhenIdle, prefetchOnIntent} from '@webconsulting/visual-editor-enhancements/Frontend/field-chooser-warmup.js';
 import {annotateCollectionRows} from '@webconsulting/visual-editor-enhancements/Frontend/collection-rows.js';
 import {applyTheme} from '@webconsulting/visual-editor-enhancements/Shared/theme-bridge.js';
@@ -37,7 +38,7 @@ async function initializeElementLibrary() {
   await import('@webconsulting/visual-editor-enhancements/Frontend/components/ve-element-library-button.js');
   document.body.appendChild(document.createElement('ve-element-library-button'));
   if (elementLibraryOpen.get()) {
-    libraryModule.getElementLibrary().openPanel();
+    libraryModule.getElementLibrary().openPanel({focus: false});
   }
   return libraryModule;
 }
@@ -107,6 +108,7 @@ function injectLibraryAction(contentElement, libraryModule) {
 initializeThemeBridge();
 installIconBalloons(document);
 installActionBarPlacement(document);
+installDropZoneVisibility(document);
 preloadWhenIdle(window);
 initializeContentElementActions();
 initializeElementRefresh();

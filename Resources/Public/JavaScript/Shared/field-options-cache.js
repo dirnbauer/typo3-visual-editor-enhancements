@@ -85,3 +85,49 @@ export function fetchFieldOptions(table, uid, context = [], {fresh = false} = {}
 export function clearFieldOptionsCache() {
   cache.clear();
 }
+
+/**
+ * Concurrency limiter for dwell-based prefetch intents: at most `maxInFlight`
+ * tasks run at once, and a newer queued intent replaces any older queued one
+ * while settling (rejecting with AbortError) the discarded promise so awaiting
+ * callers never hang forever.
+ * @param {number} maxInFlight
+ */
+export function createIntentLimiter(maxInFlight) {
+  let inFlight = 0;
+  /** @type {Array<{run: () => void, cancel: () => void}>} */
+  const queue = [];
+
+  return {
+    /**
+     * @template T
+     * @param {() => Promise<T>} task
+     * @return {Promise<T>}
+     */
+    enqueue(task) {
+      return new Promise((resolve, reject) => {
+        const run = () => {
+          inFlight++;
+          Promise.resolve().then(task).then(resolve, reject).finally(() => {
+            inFlight--;
+            queue.shift()?.run();
+          });
+        };
+        const cancel = () => {
+          reject(new DOMException('Superseded by newer field-options intent', 'AbortError'));
+        };
+        if (inFlight < maxInFlight) {
+          run();
+        } else {
+          while (queue.length > 0) {
+            queue.shift().cancel();
+          }
+          queue.push({run, cancel});
+        }
+      });
+    },
+    state() {
+      return {inFlight, queued: queue.length};
+    },
+  };
+}

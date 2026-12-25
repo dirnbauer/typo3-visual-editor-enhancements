@@ -139,6 +139,42 @@
         <target>{workspace, select, live {Der Inhalt wurde hinzugefügt und ist jetzt auf der Live-Website sichtbar.} other {Der Inhalt wurde in dieser Arbeitsumgebung hinzugefügt. Er ist noch nicht auf der Live-Website sichtbar. Veröffentlichen Sie diese Arbeitsumgebung, damit er live sichtbar wird.}}</target>
       </segment>
     </unit>
+    <unit id="frontend.library.dropBlocked.title">
+      <segment state="final">
+        <source>Cannot add content</source>
+        <target>Inhalt kann nicht hinzugefügt werden</target>
+      </segment>
+    </unit>
+    <unit id="frontend.library.dropBlocked.invalid">
+      <segment state="final">
+        <source>Fix invalid fields before adding a new element.</source>
+        <target>Korrigieren Sie ungültige Felder, bevor Sie ein neues Element hinzufügen.</target>
+      </segment>
+    </unit>
+    <unit id="frontend.library.dropBlocked.saving">
+      <segment state="final">
+        <source>A save is already in progress. Wait until it finishes, then drop the element again.</source>
+        <target>Es wird bereits gespeichert. Warten Sie, bis der Vorgang abgeschlossen ist, und legen Sie das Element erneut ab.</target>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.title">
+      <segment state="final">
+        <source>Save changes and add content?</source>
+        <target>Änderungen speichern und Inhalt hinzufügen?</target>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.message">
+      <segment state="final">
+        <source>Adding this element reloads the page. Your unsaved changes will be saved together with the new element.</source>
+        <target>Beim Hinzufügen dieses Elements wird die Seite neu geladen. Ihre ungespeicherten Änderungen werden zusammen mit dem neuen Element gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.confirm">
+      <segment state="final">
+        <source>Save and add</source>
+        <target>Speichern und hinzufügen</target>
+      </segment>
+    </unit>
     <unit id="frontend.fieldChooser.open">
       <segment state="final">
         <source>Edit field settings</source>
@@ -821,6 +857,12 @@
       <segment state="final">
         <source>Show</source>
         <target>Anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="frontend.actionBar.short.hide">
+      <segment state="final">
+        <source>Hide</source>
+        <target>Verbergen</target>
       </segment>
     </unit>
     <unit id="frontend.actionBar.short.delete">

@@ -116,6 +116,36 @@
         <source>{workspace, select, live {The content was added and is now visible on the live website.} other {The content was added to this workspace. It is not visible on the live website yet. Publish this workspace to make it live.}}</source>
       </segment>
     </unit>
+    <unit id="frontend.library.dropBlocked.title">
+      <segment>
+        <source>Cannot add content</source>
+      </segment>
+    </unit>
+    <unit id="frontend.library.dropBlocked.invalid">
+      <segment>
+        <source>Fix invalid fields before adding a new element.</source>
+      </segment>
+    </unit>
+    <unit id="frontend.library.dropBlocked.saving">
+      <segment>
+        <source>A save is already in progress. Wait until it finishes, then drop the element again.</source>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.title">
+      <segment>
+        <source>Save changes and add content?</source>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.message">
+      <segment>
+        <source>Adding this element reloads the page. Your unsaved changes will be saved together with the new element.</source>
+      </segment>
+    </unit>
+    <unit id="frontend.library.confirmSaveAndAdd.confirm">
+      <segment>
+        <source>Save and add</source>
+      </segment>
+    </unit>
     <unit id="frontend.fieldChooser.open">
       <segment>
         <source>Edit field settings</source>
@@ -684,6 +714,11 @@
     <unit id="frontend.actionBar.short.show">
       <segment>
         <source>Show</source>
+      </segment>
+    </unit>
+    <unit id="frontend.actionBar.short.hide">
+      <segment>
+        <source>Hide</source>
       </segment>
     </unit>
     <unit id="frontend.actionBar.short.delete">

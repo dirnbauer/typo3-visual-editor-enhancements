@@ -37,6 +37,13 @@ export class VeRowMenu extends LitElement {
     this.items = [];
     this.rovingTabIndex = 0;
     this.open = false;
+    this.trackedRoots = [];
+    this.onViewportChange = () => this.#syncOnScroll();
+  }
+
+  disconnectedCallback() {
+    this.#stopTracking();
+    super.disconnectedCallback();
   }
 
   /** The host stands for its trigger (roving focus in the row toolbar). */
@@ -53,6 +60,8 @@ export class VeRowMenu extends LitElement {
     const menu = this.#menu();
     if (!menu || this.items.length === 0) { return; }
     if (!menu.matches(':popover-open')) { menu.showPopover(); }
+    this.open = true;
+    this.#startTracking();
     this.#place();
     await this.updateComplete;
     const items = this.#menuItems();
@@ -61,6 +70,7 @@ export class VeRowMenu extends LitElement {
 
   hide({restoreFocus = false} = {}) {
     const menu = this.#menu();
+    this.#stopTracking();
     if (menu?.matches(':popover-open')) { menu.hidePopover(); }
     if (restoreFocus) { this.#trigger()?.focus({preventScroll: true}); }
   }
@@ -84,6 +94,79 @@ export class VeRowMenu extends LitElement {
   #onToggle(event) {
     this.open = event.newState === 'open';
     this.#trigger()?.setAttribute('aria-expanded', String(this.open));
+    if (this.open) {
+      this.#startTracking();
+    } else {
+      this.#stopTracking();
+    }
+  }
+
+  #startTracking() {
+    if (this.trackedRoots.length > 0) {
+      return;
+    }
+    // `scroll` events are not composed, so listening on enclosing ShadowRoots
+    // (e.g. ve-field-chooser's .body scroller) as well as window catches both
+    // panel-body scrolls and page scrolls.
+    const roots = [window];
+    let root = this.getRootNode();
+    while (root instanceof ShadowRoot) {
+      roots.push(root);
+      root = root.host?.getRootNode?.();
+    }
+    this.trackedRoots = roots;
+    for (const target of roots) {
+      target.addEventListener('scroll', this.onViewportChange, {capture: true, passive: true});
+    }
+    window.addEventListener('resize', this.onViewportChange, {passive: true});
+  }
+
+  #stopTracking() {
+    if (this.trackedRoots.length === 0) {
+      return;
+    }
+    for (const target of this.trackedRoots) {
+      target.removeEventListener('scroll', this.onViewportChange, {capture: true});
+    }
+    this.trackedRoots = [];
+    window.removeEventListener('resize', this.onViewportChange);
+  }
+
+  /** Follows the trigger on scroll/resize, or closes if the trigger scrolled out of view. */
+  #syncOnScroll() {
+    if (!this.open) {
+      return;
+    }
+    const trigger = this.#trigger();
+    if (!trigger || !trigger.isConnected) {
+      this.hide();
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    if (
+      (rect.width === 0 && rect.height === 0)
+      || rect.bottom <= 0
+      || rect.top >= window.innerHeight
+      || rect.right <= 0
+      || rect.left >= window.innerWidth
+    ) {
+      this.hide();
+      return;
+    }
+    for (let node = this.parentElement ?? this.getRootNode()?.host; node && node !== document.body; node = node.parentElement ?? node.getRootNode()?.host) {
+      if (!(node instanceof Element)) {
+        break;
+      }
+      const style = getComputedStyle(node);
+      if (/(hidden|clip|auto|scroll)/.test(`${style.overflowX} ${style.overflowY}`)) {
+        const box = node.getBoundingClientRect();
+        if (rect.bottom <= box.top || rect.top >= box.bottom || rect.right <= box.left || rect.left >= box.right) {
+          this.hide();
+          return;
+        }
+      }
+    }
+    this.#place();
   }
 
   #onTriggerKeydown(event) {

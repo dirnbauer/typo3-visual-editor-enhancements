@@ -1,5 +1,5 @@
 import {fieldChooserTables, isFieldChooserEnabled} from '@webconsulting/visual-editor-enhancements/Shared/config.js';
-import {fetchFieldOptions, hasFieldOptions} from '@webconsulting/visual-editor-enhancements/Shared/field-options-cache.js';
+import {createIntentLimiter, fetchFieldOptions, hasFieldOptions} from '@webconsulting/visual-editor-enhancements/Shared/field-options-cache.js';
 
 /**
  * Makes the field settings panel open at once (owner, 2026-12-05: "the
@@ -28,9 +28,7 @@ export const DWELL_MS = 250;
 export const MAX_IN_FLIGHT = 2;
 
 let modulePromise = null;
-let inFlight = 0;
-/** @type {Array<() => void>} */
-const queue = [];
+const limiter = createIntentLimiter(MAX_IN_FLIGHT);
 /** @type {WeakSet<Element>} */
 const wired = new WeakSet();
 
@@ -68,28 +66,12 @@ export function limitedFieldOptions(table, uid) {
   if (hasFieldOptions(table, uid)) {
     return fetchFieldOptions(table, uid);
   }
-  return new Promise((resolve, reject) => {
-    const run = () => {
-      inFlight++;
-      fetchFieldOptions(table, uid).then(resolve, reject).finally(() => {
-        inFlight--;
-        queue.shift()?.();
-      });
-    };
-    if (inFlight < MAX_IN_FLIGHT) {
-      run();
-    } else {
-      // A newer intent replaces an older queued one: only the latest
-      // hovered element is worth fetching when the pointer moved on.
-      queue.length = 0;
-      queue.push(run);
-    }
-  });
+  return limiter.enqueue(() => fetchFieldOptions(table, uid));
 }
 
 /** Introspection for the specs. */
 export function limiterState() {
-  return {inFlight, queued: queue.length};
+  return limiter.state();
 }
 
 /**

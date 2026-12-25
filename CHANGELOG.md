@@ -6,6 +6,94 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Visual Editor 1.13.2 drop-zone visibility enhancement
+  (`Frontend/drop-zone-visibility.js`, `Shared/drop-zone-targeting.js`):
+  adopts a non-destructive constructable stylesheet into VE 1.13+
+  `<ve-drop-zone>` shadow roots so inactive drop lines (`3px`, contrasting halo,
+  `opacity: 0.92`), active target lines (`5px` with crisp ring and shadow), and
+  empty content-area boxes stay clearly legible on both light and dark sections
+  and on tight 0px-gap layouts; clamps target `.label` pills below fixed/sticky
+  site headers using `bar-occlusion.js` `topSafe`.
+- Short action-bar label for Visual Editor 1.13.2's
+  `frontend.hideContentElement` (`Hide` / `Verbergen`).
+- Edge auto-scroll during enlarged-preview pointer drags in the Element Library.
+- Keyboard accessibility on grid `.card` elements in the Element Library
+  (`tabindex="0"`, Enter/Space preview), drawer Escape-to-close with focus
+  restoration, initial `.search` focus, and mutual drawer coordination with the
+  docked Entries inspector.
+
+### Fixed
+
+- **Element Library drag-and-drop on Visual Editor 1.13.2**
+  (`components/ve-element-library.js`,
+  `components/ve-element-library/drop-target.js`): dual-compatible feature
+  detection supports both VE 1.13+ line drop zones (`isTarget`, `isDimmed`,
+  `shift`, `placeLabel()`, `updatePlacement()`, coincident-line spreading,
+  screen-inset clamping, nearest-target selection in the innermost content area,
+  and full teardown on drop/dragend/dragleave/pointercancel) and VE <= 1.12 box
+  drop zones (with `0x0` hidden-zone guards). Adds `:root.ve-library-dragging`
+  during library drags so embedded `<iframe>`s pass pointer/drag events through.
+  Guards `dropOnZone()` against `dataHandlerStore.invalidCount > 0` (blocks with
+  a backend warning notification and focuses the invalid field), prompts before
+  saving unrelated staged changes without mutating `dataHandlerStore` on cancel
+  or failure, locks frame editing (`inert` + `aria-busy`) and coordinates an
+  exclusive save lock with Visual Editor's backend Save button and autosave
+  (`Backend/save-lock.js`) during the DataHandler request, and reloads only the
+  originating edit frame so sibling language iframes stay untouched.
+- **Drop-zone stacking-context clipping & Spotlight overlay conflicts**
+  (`Resources/Public/Css/editable-overrides.css` and component styles):
+  neutralizes `isolation: isolate` traps on `ve-content-element` (and on
+  `ve-content-area` while dragging), suspends `#spotlightOverlay`
+  (`z-index: 999999`) during native and library drags, and raises all
+  enhancement chrome (`ve-element-library`, `ve-element-library-button`,
+  `ve-field-chooser`, `ve-context-chip`, `ve-editable-link`, `ve-row-actions`,
+  `ve-row-appender`) above `z-index: 999999`.
+- **Action-bar `caption` mode on Visual Editor 1.13.2**
+  (`Shared/action-bar-label-css.js`, `Frontend/action-bar-labels.js`):
+  feature-detects VE 1.13's margin-based `--auto-no-overlap-padding` so caption
+  bars no longer stretch twice or shift captions over icons on
+  `.action-bar.inside`.
+- **Floating overlays during drag** (`Frontend/drag-state.js`):
+  `ve-context-chip`, `ve-editable-link`, `ve-row-actions`, `ve-row-appender`,
+  and `ve-field-chooser` hide/collapse while dragging so they never obscure
+  drop zones.
+- **Visual cohesion & dark-mode parity**: `ve-row-actions` now inherits
+  `--ve-button-*` and `--ve-accent` tokens; CKEditor body-level balloon and
+  dropdown panels read `--ve-t3-*` theme tokens in `editable-overrides.css`;
+  `[data-ve-item-highlight]` and `[data-ve-item-current]` gain a contrasting
+  `--ve-halo` ring.
+- **UX polish & performance**:
+  - `ve-element-library`: `.headerRow` clears the FAB (`padding-inline-end:
+    56px`); `.previewModal` closes only on backdrop clicks
+    (`event.target === event.currentTarget`), allowing description text
+    selection.
+  - `Frontend/icon-balloon.js`: Escape calls `preventDefault()` and
+    `stopPropagation()` when dismissing an active balloon so Escape closes one
+    layer at a time.
+  - `ve-field-chooser/row-menu.js`: tracks panel-body and window scroll/resize
+    to stay anchored or close when scrolled out of view.
+  - `ve-field-chooser.js`: checks `this.view === 'entries'` for stay-open
+    behavior when navigating from Field settings to a collection.
+  - `Shared/field-options-cache.js` & `Frontend/field-chooser-warmup.js`:
+    settles superseded queued promises in `limitedFieldOptions()` with
+    `AbortError` so callers never hang.
+  - `Frontend/action-bar-placement.js`: skips invisible `:focus-within` bars
+    (`opacity: 0`) and ignores DOM mutations inside `ve-editable-text`,
+    `ve-editable-rich-text`, and `.ck-editor` while typing.
+  - `Frontend/element-context-affordance.js` & `ve-context-chip.js`: separates
+    pointer hover from keyboard focus and avoids overlapping
+    `<ve-editable-text>`'s top-right `.buttons`.
+  - `ve-editable-link.js` & `Shared/overflow-clipping.js`: clears
+    `pointerActivated` on `focusout` and lifts overflow only on clipping
+    fixed-position containing blocks (`transform`/`filter`/`contain`), keeping
+    carousels from spilling slides.
+  - `Frontend/visual-editor-patches.js`: respects sticky header clearance
+    (`topSafe`) in CKEditor's floating toolbar `panelTop`.
+  - `ve-row-actions.js` & `Frontend/row-layer.js`: caches clipping ancestor
+    elements in `showFor()` instead of calling `getComputedStyle()` at 60 fps.
+
 ## [1.8.1] — 2026-12-23
 
 ### Changed

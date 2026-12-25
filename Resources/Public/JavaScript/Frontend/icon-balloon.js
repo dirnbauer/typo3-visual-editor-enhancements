@@ -179,12 +179,14 @@ class IconBalloon {
     doc.addEventListener('focusout', (event) => this.#onFocusOut(event), capture);
     const onEscape = (event) => {
       if (event.key === 'Escape' && this.control !== null) {
+        event.preventDefault();
+        event.stopPropagation();
         this.dismissed = this.control;
         this.dismissedSource = this.source;
         this.hide();
       }
     };
-    doc.addEventListener('keydown', onEscape, capture);
+    doc.addEventListener('keydown', onEscape, {capture: true});
     this.#listenInParents(onEscape);
     doc.addEventListener('pointerdown', (event) => this.#onPointerDown(event), capture);
     doc.addEventListener('pointerup', () => this.#cancelPress(), capture);

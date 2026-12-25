@@ -73,7 +73,7 @@ export class VeElementLibraryButton extends LitElement {
       position: fixed;
       top: 14px;
       right: 18px;
-      z-index: 100001;
+      z-index: 1000101;
       display: inline-flex;
       align-items: center;
       justify-content: center;

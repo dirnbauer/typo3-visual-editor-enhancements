@@ -36,7 +36,7 @@ export const styles = [themeTokens, css`
       border: 1px solid var(--ve-border);
       border-radius: var(--ve-radius);
       box-shadow: var(--ve-shadow-dialog);
-      z-index: 100000;
+      z-index: 1000100;
       transform: translateX(0);
       transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       animation: panelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -60,7 +60,7 @@ export const styles = [themeTokens, css`
       background: var(--ve-surface-raised);
     }
 
-    .headerRow { display: flex; align-items: center; justify-content: space-between; }
+    .headerRow { display: flex; align-items: center; justify-content: space-between; padding-inline-end: 56px; }
     .titleWrap { display: flex; align-items: center; gap: 10px; }
     .titleBadge {
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -128,7 +128,7 @@ export const styles = [themeTokens, css`
     .chip.active { border-color: var(--ve-primary); background: var(--ve-primary); color: var(--ve-on-primary); }
     .chip--clear { font-weight: 600; }
 
-    :is(.search, .chip, .suggChip, .suggLink, .previewLoupe, .previewClose, .lrow):focus-visible {
+    :is(.search, .chip, .suggChip, .suggLink, .previewLoupe, .previewClose, .lrow, .card):focus-visible {
       outline: 2px solid var(--ve-focus);
       outline-offset: 1px;
     }
@@ -407,13 +407,13 @@ export const styles = [themeTokens, css`
       padding: 9px 13px 11px;
       border-top: 1px solid var(--ve-border);
     }
-    .previewDesc { margin: 0; color: var(--ve-text-muted); font-size: 12px; line-height: 1.5; }
+    .previewDesc { margin: 0; color: var(--ve-text-muted); font-size: 12px; line-height: 1.5; cursor: text; user-select: text; }
 
     .previewDock { display: flex; flex-direction: column; min-height: 0; height: 100%; padding: 12px; }
     .previewFlyout--docked { width: 100%; height: auto; max-height: 100%; box-shadow: none; }
 
     .previewModal {
-      position: fixed; inset: 0; z-index: 100002;
+      position: fixed; inset: 0; z-index: 1000104;
       display: flex; align-items: center; justify-content: center;
       padding: 16px;
       background: color-mix(in srgb, var(--ve-overlay) 55%, transparent);

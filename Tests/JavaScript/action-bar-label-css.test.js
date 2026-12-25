@@ -95,6 +95,16 @@ describe('buildActionBarLabelCss', () => {
     }
   });
 
+  it('caption with marginNoOverlap (VE 1.13+) does not double-apply --auto-no-overlap-padding', () => {
+    const css = buildActionBarLabelCss('caption', {marginNoOverlap: true});
+    const bar = '.action-bar[data-ve-labels][data-ve-labels="caption"]';
+    assert.ok(css.includes(`${bar}{padding-bottom:${4 + LABEL_METRICS.captionRow}px !important}`));
+    assert.match(css, /\.button::after\{position:absolute;left:4px;right:4px;bottom:4px;height:14px;/);
+    assert.ok(!css.includes('--auto-no-overlap-padding'), 'VE 1.13 applies --auto-no-overlap-padding via margin');
+    const touch = css.slice(css.indexOf('@media (hover: none){'));
+    assert.match(touch, /\{padding-bottom:4px !important\}/);
+  });
+
   it('falls back to balloon for unknown modes', () => {
     assert.deepEqual([...ACTION_LABEL_MODES], ['balloon', 'caption', 'inline', 'stacked']);
     assert.equal(normalizeActionLabelMode('carousel'), 'balloon');

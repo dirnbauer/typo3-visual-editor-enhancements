@@ -16,7 +16,7 @@ export const styles = [themeTokens, css`
 
     .popover {
       position: fixed;
-      z-index: 100002;
+      z-index: 1000102;
       display: flex;
       flex-direction: column;
       width: min(480px, calc(100vw - 24px));
@@ -48,6 +48,20 @@ export const styles = [themeTokens, css`
 
     .popover.isAnchored {
       width: min(480px, calc(100vw - 24px));
+    }
+
+    .popover.isDragging {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .popover.isDrawer.isDragging {
+      transform: translateX(calc(100% + 20px));
+    }
+
+    .popover.isTray.isDragging {
+      transform: translateY(calc(100% + 20px));
     }
 
     .body { container-type: inline-size; container-name: entries; }

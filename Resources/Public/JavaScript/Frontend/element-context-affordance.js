@@ -107,32 +107,34 @@ function hasOwnLinkEditButton(output) {
 function attachOutputAffordance(output, record) {
   record = {...record, rootRecord: {table: record.table, uid: record.uid},
     table: output.getAttribute('table') || record.table, uid: Number(output.getAttribute('uid')) || record.uid};
-  // Guards the async race between hover and the field-options fetch: when the
-  // pointer already left (or focus moved on) before the fetch resolved, the
-  // button must not appear after the fact.
+  // Keep pointer hover and keyboard focus separate so leaving with the pointer
+  // while the field still holds focus never hides the chip.
   let hovering = false;
+  let focused = false;
+  let showSeq = 0;
+  const isEngaged = () => hovering || focused;
   const show = async () => {
-    hovering = true;
+    const seq = ++showSeq;
     // The same dwell and request limit as the panel prefetch
     // (Frontend/field-chooser-warmup.js): a pointer sweeping over the page's
     // texts requests nothing.
     await new Promise((resolve) => setTimeout(resolve, DWELL_MS));
-    if (!hovering) {
+    if (seq !== showSeq || !isEngaged()) {
       return;
     }
     let payload;
     try {
       payload = await limitedFieldOptions(record.table, record.uid);
     } catch {
-      return; // endpoint failure: silently show no button
+      return; // endpoint failure or superseded intent: silently show no button
     }
     const anchorName = output.getAttribute('field');
     const related = relatedFields(anchorName, payload);
-    if (!hovering || related.length === 0) {
+    if (seq !== showSeq || !isEngaged() || related.length === 0) {
       return; // the field has no attributes of its own: show no button
     }
     const chip = await contextChip();
-    if (!hovering) {
+    if (seq !== showSeq || !isEngaged()) {
       return;
     }
     const scopeFields = related.map((field) => field.name);
@@ -140,7 +142,10 @@ function attachOutputAffordance(output, record) {
     chip.showFor(output, (outputElement, buttonRect) => openScopedChooser(record, scopeFields, scopeLabel, buttonRect));
   };
   const hide = () => {
-    hovering = false;
+    if (isEngaged()) {
+      return;
+    }
+    showSeq++;
     // Only an already-created chip can be visible - never trigger the lazy
     // import just to hide. Chaining on the pending promise still hides a chip
     // whose import is in flight.
@@ -148,10 +153,26 @@ function attachOutputAffordance(output, record) {
       chipPromise.then((chip) => chip.scheduleHide());
     }
   };
-  output.addEventListener('pointerenter', show);
-  output.addEventListener('focusin', show);
-  output.addEventListener('pointerleave', hide);
-  output.addEventListener('focusout', hide);
+  output.addEventListener('pointerenter', () => {
+    hovering = true;
+    show();
+  });
+  output.addEventListener('focusin', () => {
+    focused = true;
+    show();
+  });
+  output.addEventListener('pointerleave', () => {
+    hovering = false;
+    hide();
+  });
+  output.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && output.contains(next)) {
+      return;
+    }
+    focused = false;
+    hide();
+  });
 }
 
 /**

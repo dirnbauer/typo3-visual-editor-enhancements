@@ -47,4 +47,25 @@ describe('editable-overrides.css rich-text rules', () => {
     const unscoped = selectors.filter((selector) => selector.includes('.ck') && !selector.startsWith('ve-editable-rich-text'));
     assert.deepEqual(unscoped, ['.ck.ck-balloon-panel', '.ck.ck-dropdown__panel']);
   });
+
+  it('neutralizes isolation traps, disables iframe drag capture and suspends spotlight during drags', () => {
+    assert.deepEqual(rule('ve-content-element'), {'isolation': 'auto !important'});
+    assert.deepEqual(
+      rule(':root:has(ve-content-element.ve-dragged) ve-content-area, :root.ve-library-dragging ve-content-area'),
+      {'isolation': 'auto !important'},
+    );
+    assert.deepEqual(rule(':root.ve-library-dragging iframe'), {'pointer-events': 'none !important'});
+    assert.deepEqual(
+      rule(':root:has(ve-content-element.ve-dragged) #spotlightOverlay, :root.ve-library-dragging #spotlightOverlay'),
+      {'opacity': '0 !important', 'pointer-events': 'none !important'},
+    );
+  });
+
+  it('themes CKEditor body-level panels with --ve-t3-* tokens and adds contrasting halos on marked rows', () => {
+    const panels = rule('.ck.ck-balloon-panel, .ck.ck-dropdown__panel');
+    assert.ok(panels['--ck-color-toolbar-background']?.includes('--ve-t3-surface-raised'));
+    assert.ok(panels['--ck-color-text']?.includes('--ve-t3-text'));
+    assert.ok(rule('[data-ve-entry-active], [data-ve-item-highlight]')['box-shadow']?.includes('--ve-halo'));
+    assert.ok(rule('[data-ve-item-current]')['box-shadow']?.includes('--ve-halo'));
+  });
 });

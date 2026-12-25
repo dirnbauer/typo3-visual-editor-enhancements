@@ -102,15 +102,29 @@ ${selector} .button::after{${TYPE(stackedFont, '.02em')};line-height:${stackedRo
  * one. The row is reserved at rest, so revealing a caption never changes the
  * bar's size. The caption is positioned against the bar (the vendor bar is
  * absolutely positioned, its buttons are not positioned).
+ *
+ * When `marginNoOverlap` is true (Visual Editor 1.13+), the vendor applies
+ * `--auto-no-overlap-padding` via `margin-bottom` / `margin-top` instead of
+ * `padding-bottom`, so caption must NOT include `--auto-no-overlap-padding` in
+ * its padding or caption offset (otherwise the bar stretches twice and
+ * `.action-bar.inside` lifts captions over the icons).
+ * @param {string} selector
+ * @param {boolean} marginNoOverlap
  */
-function captionRules(selector) {
+function captionRules(selector, marginNoOverlap) {
   const {captionRow, captionFont} = LABEL_METRICS;
+  const paddingBottom = marginNoOverlap
+    ? `${4 + captionRow}px`
+    : `calc(var(--auto-no-overlap-padding, 0px) + 4px + ${captionRow}px)`;
+  const captionBottom = marginNoOverlap
+    ? '4px'
+    : 'calc(var(--auto-no-overlap-padding, 0px) + 4px)';
   // The row is reserved as bottom padding: the bar's ::after is the Visual
   // Editor's own pointer bridge since 1.12 (absolutely positioned below the
   // bar), so it cannot be the row. The vendor writes padding-bottom inline
-  // (calc(var(--auto-no-overlap-padding, 0px) + 4px)); hence !important.
-  return `${selector}{padding-bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px + ${captionRow}px) !important}
-${selector} .button::after{position:absolute;left:4px;right:4px;bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px);height:${captionRow}px;${TYPE(captionFont, '.01em')};line-height:${captionRow}px;text-align:start;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s ease}
+  // in <= 1.12; hence !important.
+  return `${selector}{padding-bottom:${paddingBottom} !important}
+${selector} .button::after{position:absolute;left:4px;right:4px;bottom:${captionBottom};height:${captionRow}px;${TYPE(captionFont, '.01em')};line-height:${captionRow}px;text-align:start;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s ease}
 ${selector} .button[data-ve-label-current]::after,
 ${selector}:not(:has([data-ve-label-current])) .button:focus-visible::after{opacity:1}
 `;
@@ -133,10 +147,13 @@ ${inlineRules(selector).trim()}
  * Touch screens have no hover: a tap shows the bar and acts at once, so the
  * caption row would never be useful - and every absolutely positioned caption
  * at opacity 1 would overlap. Switch to the inline rules there.
+ * @param {string} selector
+ * @param {boolean} marginNoOverlap
  */
-function hoverNoneCaptionRules(selector) {
+function hoverNoneCaptionRules(selector, marginNoOverlap) {
+  const paddingBottom = marginNoOverlap ? '4px' : 'calc(var(--auto-no-overlap-padding, 0px) + 4px)';
   return `@media (hover: none){
-${selector}{padding-bottom:calc(var(--auto-no-overlap-padding, 0px) + 4px) !important}
+${selector}{padding-bottom:${paddingBottom} !important}
 ${inlineRules(selector).trim()}
 ${selector} .button::after{left:auto;right:auto;bottom:auto;text-overflow:clip;transition:none}
 }
@@ -150,9 +167,10 @@ function reducedMotionRules(selector) {
 
 /**
  * @param {string} mode one of ACTION_LABEL_MODES or VENDOR_LABEL_MODE; anything else means the default
+ * @param {{marginNoOverlap?: boolean}} [options]
  * @return {string} CSS text for CSSStyleSheet.replaceSync()
  */
-export function buildActionBarLabelCss(mode) {
+export function buildActionBarLabelCss(mode, {marginNoOverlap = false} = {}) {
   if (mode === VENDOR_LABEL_MODE) {
     return baseRules();
   }
@@ -163,7 +181,7 @@ export function buildActionBarLabelCss(mode) {
   }
   let css = labelContent(selector);
   if (resolved === 'caption') {
-    css += captionRules(selector) + hoverNoneCaptionRules(selector);
+    css += captionRules(selector, marginNoOverlap) + hoverNoneCaptionRules(selector, marginNoOverlap);
   } else if (resolved === 'inline') {
     css += inlineRules(selector);
   } else {
